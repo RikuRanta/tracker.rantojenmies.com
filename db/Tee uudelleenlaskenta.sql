@@ -5,7 +5,7 @@
 -- 4) Aja AFTER-osio lopuksi
 
 SET @imei = '868683020222950'; -- Aseta tähän uudelleenlaskettavan laitteen IMEI
-SET @from_ts = '2016-01-01 00:00:00'; -- Aseta tähän uudelleenlaskennan aloitusajankohta (esim. vanhimpien datapisteiden timestamp)
+SET @from_ts = '2026-01-01 00:00:00'; -- Aseta tähän uudelleenlaskennan aloitusajankohta (esim. vanhimpien datapisteiden timestamp)
 
 -- ======================================================
 -- BEFORE: mittarit ennen nollausta

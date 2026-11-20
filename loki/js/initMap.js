@@ -4,6 +4,7 @@
 	var $paths = $("#path");
 	var $places = $("#place");
 	var $events = $("#events");
+	var pendingGroupPathId = null;
 	var statusIntervalId;
 	var advanceToNextPathAfterEngineHourSave = false;
 	var trackPointEditModeEnabled = false;
@@ -717,6 +718,7 @@
 			var strStartDate_Prev = "";
 			var lastVisible;
 			var matchedActivePath = false;
+			var pendingCreatedGroupId = pendingGroupPathId === null ? null : String(pendingGroupPathId);
 			
 			/* Listataan reitit pudostusvalikkoon */
 			$paths.find("option").remove();  	
@@ -732,14 +734,24 @@
 					}		
 					
 					/* Lisätään matka valikkoon */
-					$paths.append("<option value=\"" + item.Url + "\" data-sticky-link=\"" + item.NameUrl + "\" data-path-id=\"" + item.Id + "\" data-group=\"" + item.Group + "\">&nbsp;" + item.Name + "</option>"); 
+					var $option = $("<option></option>")
+						.val(item.Url)
+						.attr("data-sticky-link", item.NameUrl)
+						.attr("data-path-id", item.Id)
+						.attr("data-group", item.Group)
+						.text(String.fromCharCode(160) + item.Name);
+					$paths.append($option);
 					lastVisible = index;
 					
 					/* Onko reitti annettu urlissa? */
-					if (item.NameUrl == activePath) {
+					if (item.NameUrl == activePath || String(item.Id) === pendingCreatedGroupId) {
 						$paths.val(item.Url);
 						matchedActivePath = true;
 						updateTrackInfo(item);	
+						if (String(item.Id) === pendingCreatedGroupId) {
+							activePath = item.NameUrl;
+							pendingGroupPathId = null;
+						}
 						/* Päivitetään URL */
 						window.history.pushState("object or string", siteHeader, "/"+siteFolder+"/"+item.NameUrl);
 						$("#c-mask").css( "display", "none" );	
@@ -787,6 +799,7 @@
 				}
 			}
 			updateRegenButtonLabel();
+			updateCreateGroupOptions(corsResponse['paths']);
 			
 			/* Päivitetään menun näkyvyys */
 			updateMenu('track', 'Loki', null);
@@ -961,7 +974,13 @@
 		$("#track-speed").html("Keskinopeus: "+data.Speed_Avg+" solmua");
 		$("#track-enginehours").html("Moottoritunnit: "+data.EngineHours+"<br />(yht. "+data.EngineHourMeter+")");
 		$("#track-enginehours").data("hour-meter", data.EngineHourMeter);
-		$("#track-sticky-link").html("Pysyvä linkki: <a href=\"https://www.rantojenmies.com/"+siteFolder+"/"+data.NameUrl+"\" style=\"font-size:60%;letter-spacing:normal;font-weight:normal;word-wrap:break-word;color:#dcdcdc\" target=\"_blank\">https://www.rantojenmies.com/"+siteFolder+"/"+data.NameUrl+"</a>");
+		var stickyUrl = "https://www.rantojenmies.com/"+siteFolder+"/"+data.NameUrl;
+		var $stickyLink = $("<a></a>")
+			.attr("href", stickyUrl)
+			.attr("target", "_blank")
+			.css({"font-size":"60%","letter-spacing":"normal","font-weight":"normal","word-wrap":"break-word","color":"#dcdcdc"})
+			.text(stickyUrl);
+		$("#track-sticky-link").empty().append("Pysyvä linkki: ").append($stickyLink);
 	}
 
 	function updateRegenButtonLabel() {
@@ -970,6 +989,57 @@
 		var selected = $("#path option:selected");
 		var isGroup = String(selected.data("group")) === "1";
 		$btn.text(isGroup ? "Generoi koontimatka uudelleen" : "Generoi reitti uudelleen");
+	}
+
+	function getGroupablePaths(paths) {
+		if (!Array.isArray(paths)) return [];
+		return $.grep(paths, function(item) {
+			return String(item.Group) === "0" &&
+				String(item.Visible) === "1" &&
+				String(item.Ready) === "1" &&
+				item.Start &&
+				item.End;
+		});
+	}
+
+	function addGroupPathOption($select, item) {
+		var start = $.format.date(item.Start, "d.M.yyyy H:mm");
+		var end = $.format.date(item.End, "d.M.yyyy H:mm");
+		$select.append($("<option></option>").val(item.Id).text(item.Name + " (" + start + " - " + end + ")"));
+	}
+
+	function updateCreateGroupEndOptions(paths, startPathId, selectedEndPathId) {
+		var $end = $("#track-group-end");
+		var startPath = null;
+		$.each(paths, function(index, item) {
+			if (String(item.Id) === String(startPathId)) startPath = item;
+		});
+
+		$end.empty().append($("<option></option>").val("").text("Valitse viimeinen matka"));
+		$.each(paths, function(index, item) {
+			if (!startPath || (item.Start >= startPath.Start && item.End >= startPath.End)) {
+				addGroupPathOption($end, item);
+			}
+		});
+		if (selectedEndPathId) $end.val(String(selectedEndPathId));
+		if (!$end.val()) $end.val("");
+	}
+
+	function updateCreateGroupOptions(paths) {
+		var eligiblePaths = getGroupablePaths(paths);
+		var $start = $("#track-group-start");
+		var selectedStartPathId = $start.val();
+		var selectedEndPathId = $("#track-group-end").val();
+		if ($start.length === 0) return;
+
+		$start.empty().append($("<option></option>").val("").text("Valitse ensimmäinen matka"));
+		$.each(eligiblePaths, function(index, item) {
+			addGroupPathOption($start, item);
+		});
+		if (selectedStartPathId) $start.val(String(selectedStartPathId));
+		if (!$start.val()) $start.val("");
+		updateCreateGroupEndOptions(eligiblePaths, $start.val(), selectedEndPathId);
+		$("#track-group-create-open").prop("disabled", eligiblePaths.length === 0);
 	}
 
 	
@@ -1389,6 +1459,80 @@
 	if (typeof trackerUserAuthenticated !== 'undefined' && trackerUserAuthenticated === true) {
 		setTrackPointEditMode(false);
 	}
+
+	$("#track-group-create-open").on("click", function() {
+		$(this).hide();
+		$("#track-group-create-form").show();
+	});
+
+	$("#track-group-create-cancel").on("click", function() {
+		$("#track-group-create-form").hide();
+		$("#track-group-create-open").show();
+	});
+
+	$("#track-group-start").on("change", function() {
+		updateCreateGroupEndOptions(getGroupablePaths(corsResponse && corsResponse.paths), $(this).val(), "");
+	});
+
+	$("#track-group-create-submit").on("click", function() {
+		var name = $.trim($("#track-group-name").val());
+		var startPathId = $("#track-group-start").val();
+		var endPathId = $("#track-group-end").val();
+		if (!name || !startPathId || !endPathId) {
+			alert('Anna nimi ja valitse aikavälin alku- ja loppumatka.');
+			return;
+		}
+
+		Show('c-loading');
+		$("#track-group-create-submit").prop("disabled", true);
+		var postHeaders = $.extend({}, headers, {"Content-Type": "application/json"});
+		corsRequest(
+			apiUrl + '/path/create-group',
+			"POST",
+			postHeaders,
+			JSON.stringify({
+				name: name,
+				startPathId: parseInt(startPathId, 10),
+				endPathId: parseInt(endPathId, 10)
+			}),
+			function() {
+				var response = corsResponse_POST;
+				if (!response || !response.id) {
+					Hide('c-loading');
+					$("#track-group-create-submit").prop("disabled", false);
+					alert('Koontimatkan luonti epäonnistui.');
+					return;
+				}
+
+				pendingGroupPathId = response.id;
+				refreshApiData(
+					initLog,
+					function() {
+						Hide('c-loading');
+						$("#track-group-create-submit").prop("disabled", false);
+						$("#track-group-create-form").hide();
+						$("#track-group-create-open").show();
+						$("#track-group-name").val("");
+						if (pendingGroupPathId !== null) {
+							pendingGroupPathId = null;
+							alert('Koontimatka luotiin, mutta se ei näy listassa nykyisten näkyvyysrajojen vuoksi.');
+						}
+						updateCreateGroupOptions(corsResponse && corsResponse.paths);
+					},
+					function() {
+						Hide('c-loading');
+						$("#track-group-create-submit").prop("disabled", false);
+						alert('Koontimatka luotiin, mutta reittilistan päivitys epäonnistui.');
+					}
+				);
+			},
+			function() {
+				Hide('c-loading');
+				$("#track-group-create-submit").prop("disabled", false);
+				alert('Koontimatkan luonti epäonnistui.');
+			}
+		);
+	});
 
 	/* Generoidaan satamien koonti-KML uudelleen */
 	$("#places-summarykml-regen").on("click", function() {

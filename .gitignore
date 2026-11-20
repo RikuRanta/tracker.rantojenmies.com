@@ -3,6 +3,9 @@
 
 # Logs
 log/*.log
+log/*.csv
+
+gps-data
 
 # Cached tiles (production data)
 loki/merikortti/tile-cache/*

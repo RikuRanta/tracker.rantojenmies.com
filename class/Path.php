@@ -42,7 +42,7 @@ class Path extends Data {
     public function NewGroupPath($imei, $name, $start, $end) {
 
         $yhteys = new Mysql();
-        $sql = $yhteys->prepare("INSERT Path (Name, Imei, Start, End, Guid, Group) SELECT :name, :imei, :start, :end, uuid(), 1;");
+        $sql = $yhteys->prepare("INSERT INTO Path (Name, Imei, Start, End, Guid, `Group`) SELECT :name, :imei, :start, :end, uuid(), 1;");
         $sql->bindParam(':name', $name, PDO::PARAM_STR);
         $sql->bindParam(':imei', $imei, PDO::PARAM_STR);
         $sql->bindParam(':start', $start, PDO::PARAM_STR);
@@ -61,6 +61,83 @@ class Path extends Data {
 
     }
 	
+
+	public function CreateGroupPath($imei, $name, $startPathId, $endPathId) {
+
+		if (!is_string($name)) {
+			throw new Exception('Group name must be a string.', 400);
+		}
+		$name = trim($name);
+		if (preg_match('/\A[^\r\n]{1,100}\z/u', $name) !== 1) {
+			throw new Exception('Group name must contain 1 to 100 characters.', 400);
+		}
+
+		$startPathId = filter_var($startPathId, FILTER_VALIDATE_INT, array('options' => array('min_range' => 1)));
+		$endPathId = filter_var($endPathId, FILTER_VALIDATE_INT, array('options' => array('min_range' => 1)));
+		if ($startPathId === false || $endPathId === false) {
+			throw new Exception('Start and end path IDs must be positive integers.', 400);
+		}
+
+		$yhteys = new Mysql();
+		$sql = $yhteys->prepare("
+			SELECT Id, Start, End
+			FROM Path
+			WHERE Imei=:imei
+				AND `Group`=0
+				AND Visible=1
+				AND Ready=1
+				AND End IS NOT NULL
+				AND Id IN (:startPathId, :endPathId)
+			ORDER BY Start, Id;
+		");
+		$sql->bindParam(':imei', $imei, PDO::PARAM_STR);
+		$sql->bindValue(':startPathId', $startPathId, PDO::PARAM_INT);
+		$sql->bindValue(':endPathId', $endPathId, PDO::PARAM_INT);
+
+		try {
+			$sql->execute();
+			$selectedPaths = array();
+			foreach ($sql->fetchAll() as $row) {
+				$selectedPaths[(int)$row['Id']] = $row;
+			}
+
+			if (!isset($selectedPaths[$startPathId]) || !isset($selectedPaths[$endPathId])) {
+				throw new Exception('Selected paths must be visible, complete paths for this device.', 400);
+			}
+
+			$start = $selectedPaths[$startPathId];
+			$end = $selectedPaths[$endPathId];
+			if ($start['Start'] > $end['Start'] || $start['End'] > $end['End']) {
+				throw new Exception('The end path must not be earlier than the start path.', 400);
+			}
+
+			$sql = $yhteys->prepare("
+				SELECT COUNT(*)
+				FROM Path
+				WHERE Imei=:imei
+					AND `Group`=0
+					AND Visible=1
+					AND Start >= :start
+					AND End <= :end;
+			");
+			$sql->bindParam(':imei', $imei, PDO::PARAM_STR);
+			$sql->bindValue(':start', $start['Start'], PDO::PARAM_STR);
+			$sql->bindValue(':end', $end['End'], PDO::PARAM_STR);
+			$sql->execute();
+			if ((int)$sql->fetchColumn() === 0) {
+				throw new Exception('No visible paths were found in the selected range.', 400);
+			}
+
+			$groupPathId = $this->NewGroupPath($imei, $name, $start['Start'], $end['End']);
+			$this->RedoGroupKml($imei, null, $groupPathId);
+			return (int)$groupPathId;
+		}
+		catch (PDOException $e) {
+			throw new Exception($e->getMessage());
+		}
+
+	}
+
 
 	
     public function UpdatePath($path_Id, $id = NULL, $timestamp = NULL) {
@@ -975,6 +1052,7 @@ class Path extends Data {
 			$durationHours = floor($duration / 3600).':'.substr('0'.floor($duration / 60 % 60), -2).':'.substr('0'.floor($duration % 60), -2);			
 			$distance = round($distance, 0);
 			$speedAvg = $duration > 0 ? round($distance / $duration * 3600, 1) : 0;
+			$groupName = htmlspecialchars($paths[0]['GroupName'], ENT_QUOTES, 'UTF-8');
 			
 			/* Asetetaan matka ei-näkyväksi, jos matkan pituus on vähemmän kuin 0,1 mailia */
 			$visible = ($distance > 0.1 && $duration > 60) ? 1 : 0;
@@ -983,7 +1061,7 @@ class Path extends Data {
 			$description = "$distance mailia, keskinopeus $speedAvg solmua"; //matka-aika $durationHours, 
 			
 			/* Koostetaan kml-aineisto */
-			$kml = "<?xml version='1.0' encoding='UTF-8'?><kml xmlns='http://earth.google.com/kml/2.2'><Document><name>{$paths[0]['GroupName']}</name><Style id='TrackStyle'><LineStyle><width>6.0</width><color>CC1400FF</color></LineStyle></Style><Placemark id='linestring1'><name>{$paths[0]['GroupName']} ($startDate - $endDate)</name><styleUrl>#TrackStyle</styleUrl><description>$description</description><LineString><altitudeMode>clampToGround</altitudeMode><coordinates>$coordinates</coordinates></LineString></Placemark>$kml_placemarks$kml_styles</Document></kml>";
+			$kml = "<?xml version='1.0' encoding='UTF-8'?><kml xmlns='http://earth.google.com/kml/2.2'><Document><name>$groupName</name><Style id='TrackStyle'><LineStyle><width>6.0</width><color>CC1400FF</color></LineStyle></Style><Placemark id='linestring1'><name>$groupName ($startDate - $endDate)</name><styleUrl>#TrackStyle</styleUrl><description>$description</description><LineString><altitudeMode>clampToGround</altitudeMode><coordinates>$coordinates</coordinates></LineString></Placemark>$kml_placemarks$kml_styles</Document></kml>";
 			$kml = trim($kml);
 			
 			/* Määritellään reitin url */

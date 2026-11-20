@@ -81,6 +81,7 @@ $input_track_enginehours = '';
 $button_group_kml = '';
 $button_track_editmode = '';
 $buttons_track_edit_savecancel = '';
+$button_group_create = '';
 $tracker_api_PostUrl = $tracker_apiUrl.'/init';
 
 if ($kirjautunut) {
@@ -96,6 +97,22 @@ if ($kirjautunut) {
 	$button_group_kml = '<button id="track-groupkml-regen" class="loki-btn">Generoi reitti uudelleen</button>';
 	$button_track_editmode = '<button id="track-editmode-toggle" class="loki-btn">Aloita muokkaus</button>';
 	$buttons_track_edit_savecancel = '<button id="track-edit-save" class="loki-btn loki-btn--primary" style="display:none;">Tallenna muutokset</button><button id="track-edit-cancel" class="loki-btn loki-btn--danger" style="display:none;">Peruuta muutokset</button>';
+
+	$button_group_create = '<button id="track-group-create-open" class="c-menu--input" type="button" disabled="disabled" style="width:90%; cursor:pointer;">Luo koontimatka</button>
+	<div id="track-group-create-form" class="track-group-create-form" style="display:none;">
+		<div class="track-group-create-title">Koontimatkan luonti</div>
+		<label for="track-group-name">Nimi</label>
+		<input id="track-group-name" type="text" maxlength="100" placeholder="Esim. Kesäloma 2026" />
+		<label for="track-group-start">Alkaa reitistä</label>
+		<select id="track-group-start"></select>
+		<label for="track-group-end">Päättyy reittiin</label>
+		<select id="track-group-end"></select>
+		<p class="track-group-create-help">Kaikki näkyvät matkat tältä aikaväliltä sisällytetään.</p>
+		<div class="track-group-create-actions">
+			<button id="track-group-create-submit" class="c-menu--input" type="button">Luo</button>
+			<button id="track-group-create-cancel" class="c-menu--input" type="button">Peruuta</button>
+		</div>
+	</div>';
 
 	$tracker_api_PostUrl = '';
 }
@@ -162,6 +179,7 @@ $output .= '<meta http-equiv="Content-Type" content="text/html; charset=utf-8" /
 	<li class="c-menu__item track">'.$button_track_editmode.'</li>
 	<li class="c-menu__item track">'.$buttons_track_edit_savecancel.'</li>
 	<li class="c-menu__item track">'.$button_group_kml.'</li>
+	<li class="c-menu__item track">'.$button_group_create.'</li>
 	<!-- <li class="c-menu__item track"><a id="track-sticky-link" class="c-menu__link"></a></li> -->
 
 	<!-- Satamat -->

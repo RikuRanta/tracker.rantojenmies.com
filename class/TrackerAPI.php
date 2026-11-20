@@ -254,6 +254,18 @@ class TrackerAPI extends API {
 						$output['result'] = $path->UpdateEditablePoint($this->imei, $this->path_Id, $this->file);
 					break;
 
+					/**
+					 * POST:/path/create-group
+					 * Luodaan aikavälin perusteella koontimatka
+					 */
+					case 'create-group':
+						$request = json_decode($this->file);
+						if (!is_object($request) || !isset($request->name) || !isset($request->startPathId) || !isset($request->endPathId)) {
+							throw new Exception('Group name, startPathId and endPathId are required.', 400);
+						}
+						$output['id'] = $path->CreateGroupPath($this->imei, $request->name, $request->startPathId, $request->endPathId);
+					break;
+
 
 					/** 
 					 * POST:/path/<id>
