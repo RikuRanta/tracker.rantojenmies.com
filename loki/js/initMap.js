@@ -5,6 +5,9 @@
 	var $places = $("#place");
 	var $events = $("#events");
 	var pendingGroupPathId = null;
+	var eventCreateLocation = null;
+	var eventEditId = null;
+	var selectedEventItem = null;
 	var statusIntervalId;
 	var advanceToNextPathAfterEngineHourSave = false;
 	var trackPointEditModeEnabled = false;
@@ -28,6 +31,63 @@
 
 		if (err.message) return err.message;
 		return fallbackText;
+	}
+
+	function updateEventEngineHoursVisibility() {
+		var isFuelEvent = $("#event-create-type").val() === "Fuel";
+		$("#event-create-enginehours-group").toggle(isFuelEvent);
+		if (!isFuelEvent) $("#event-create-enginehours").val("");
+	}
+
+	function showEventFormButtons() {
+		$("#event-create-open").show();
+		$("#event-edit-open").toggle(selectedEventItem !== null);
+	}
+
+	function clearEventFormFields() {
+		$("#event-create-type").val("Fuel");
+		$("#event-create-info, #event-create-description, #event-create-amount, #event-create-price, #event-create-enginehours").val("");
+	}
+
+	/* Avataan lomake uudelle tapahtumalle (item = null) tai olemassa olevan muokkaukseen */
+	function openEventForm(item) {
+		eventEditId = item ? item.Id : null;
+		$("#event-create-title").text(item ? "Muokkaa tapahtumaa" : "Uusi tapahtuma");
+		$("#event-create-error").hide().text("");
+
+		if (item) {
+			$("#event-create-type").val(item.Type);
+			$("#event-create-timestamp").val(String(item.Timestamp).replace(" ", "T").slice(0, 16));
+			$("#event-create-info").val(item.Info);
+			$("#event-create-description").val(item.Description === null ? "" : item.Description);
+			$("#event-create-amount").val(item.Amount === null ? "" : item.Amount);
+			$("#event-create-price").val(item.Price === null ? "" : item.Price);
+			$("#event-create-enginehours").val(item.EngineHourMeter === null ? "" : item.EngineHourMeter);
+			eventCreateLocation = {lon: Number(item.Lon), lat: Number(item.Lat)};
+			$("#event-create-location-status").text("Valittu sijainti: " + eventCreateLocation.lat.toFixed(5) + ", " + eventCreateLocation.lon.toFixed(5));
+		} else {
+			var now = new Date();
+			now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+			$("#event-create-timestamp").val(now.toISOString().slice(0, 16));
+			eventCreateLocation = null;
+			$("#event-create-location-status").text("Tapahtuman sijaintia ei ole vielä valittu.");
+		}
+
+		updateEventEngineHoursVisibility();
+		$("#event-create-open, #event-edit-open").hide();
+		$("#event-create-form").show();
+	}
+
+	function closeEventForm(clearFields) {
+		if (window.navionics && typeof window.navionics.setEventLocationMode === 'function') {
+			window.navionics.setEventLocationMode(null);
+		}
+		if (clearFields || eventEditId !== null) clearEventFormFields();
+		eventEditId = null;
+		eventCreateLocation = null;
+		$("#event-create-form").hide();
+		$("#event-create-error").hide().text("");
+		showEventFormButtons();
 	}
 
 	function apiRequest(url, method, headersObj, payload) {
@@ -910,22 +970,24 @@
 			return item.Type !== 'EngineHours';
 		}) : [];
 		var last = eventItems.length - 1;
-		var strStartDate_Prev = "";
+		var strStartYear_Prev = "";
+		var $yearGroup = null;
 		var selectedEvent = null;
 
 		/* Listataan tapahtumat pudostusvalikkoon */
 		$events.empty();
 		$.each(eventItems, function(index, item) {
 
-			/* Valikon välitosikko */
-			var strStartDate = $.format.date(item.Timestamp, "yyyy - M");
-			if (strStartDate_Prev != strStartDate) {
-				$events.append($("<option></option>").val("").prop("disabled", true).text(strStartDate));
-				strStartDate_Prev = strStartDate;
-			}		
+			/* Ryhmitellään tapahtumat vuosittain */
+			var strStartYear = $.format.date(item.Timestamp, "yyyy");
+			if (strStartYear_Prev != strStartYear) {
+				$yearGroup = $("<optgroup></optgroup>").attr("label", strStartYear);
+				$events.append($yearGroup);
+				strStartYear_Prev = strStartYear;
+			}
 
 			/* Lisätään tapahtuma valikkoon */
-			$events.append(
+			$yearGroup.append(
 				$("<option></option>")
 					.val(item.Url)
 					.attr("data-name-url", item.NameUrl)
@@ -962,6 +1024,8 @@
 
 		if (last < 0) {
 			activeEvent = '';
+			selectedEventItem = null;
+			$("#event-edit-open").hide();
 			updateMenu('events', 'Tapahtumat', null);
 			$('.events.datetime, .events.desc, .events.amount, .events.price, .events.enginehours').hide();
 			slideLeft.open();
@@ -1107,6 +1171,10 @@
 
 	/* TAPAHTUMAT: Päivitetään vasemman reunan valikon sisältö */
 	function updateEventsInfo(data) {
+		
+		selectedEventItem = data;
+		showEventFormButtons();
+		if ($("#event-create-form").is(":visible")) $("#event-create-open, #event-edit-open").hide();
 				
 		var strDate = $.format.date(data.Timestamp, "d.M.yyyy");
 		var strTime = $.format.date(data.Timestamp, "H:mm");
@@ -1115,6 +1183,7 @@
 
 		$("#events-datetime").html("Ajankohta:<br />"+strDate+' klo '+strTime);		
 		$("#events-desc").text(data.Description || '');
+		$("li.events.desc").toggle(!!data.Description);
 		if (data.Amount === null || data.Amount === '') {
 			$("#events-amount").hide();
 		} else {
@@ -1217,13 +1286,12 @@
 		
 		var selected = $(this).val();
 		activeEvent = null;
-		//$("#places-desc-input").hide();
-		//$("#places-desc-edit").show();
+		if (eventEditId !== null) closeEventForm(true);
 
 		/* Lopetetaan LIVE!-sijainnin näyttäminen */
 		stopRefresh();
 			
-		/* Päivitetään reitin tiedot valikkon */
+		/* Päivitetään tapahtuman tiedot valikkoon */
 		$.each(corsResponse['events'], function(index, item) { 
 		
 			/* Päivitetään valitun sataman tiedot valikkoon */
@@ -1496,35 +1564,52 @@
 	}
 
 	$("#event-create-open").on("click", function() {
-		var now = new Date();
-		now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
-		$("#event-create-timestamp").val(now.toISOString().slice(0, 16));
+		openEventForm(null);
+	});
+
+	$("#event-edit-open").on("click", function() {
+		if (selectedEventItem) openEventForm(selectedEventItem);
+	});
+
+	$("#event-create-type").on("change", updateEventEngineHoursVisibility);
+
+	$("#event-create-location").on("click", function() {
+		if (!window.navionics || typeof window.navionics.setEventLocationMode !== 'function') {
+			$("#event-create-error").text("Kartalta sijainnin valinta ei ole käytettävissä.").show();
+			return;
+		}
+
 		$("#event-create-error").hide().text("");
-		$(this).hide();
-		$("#event-create-form").show();
+		window.navionics.setEventLocationMode(function(lon, lat) {
+			eventCreateLocation = {lon: lon, lat: lat};
+			$("#event-create-location-status").text("Valittu sijainti: " + lat.toFixed(5) + ", " + lon.toFixed(5));
+			var menuOpener = document.querySelector("#c-button--slide-left");
+			if (menuOpener) menuOpener.click();
+		});
+		var menuCloseButton = document.querySelector("#c-menu--slide-left .c-menu__close");
+		if (menuCloseButton) menuCloseButton.click();
 	});
 
 	$("#event-create-cancel").on("click", function() {
-		$("#event-create-form").hide();
-		$("#event-create-open").show();
-		$("#event-create-error").hide().text("");
+		closeEventForm(false);
 	});
 
 	$("#event-create-submit").on("click", function() {
 		var info = $.trim($("#event-create-info").val());
 		var timestamp = $("#event-create-timestamp").val();
-		var center = window.navionics && typeof window.navionics.getCenter === 'function' ? window.navionics.getCenter() : null;
 		if (!info || !timestamp) {
 			$("#event-create-error").text("Anna tapahtuman otsikko ja ajankohta.").show();
 			return;
 		}
-		if (!center || !isFinite(center[0]) || !isFinite(center[1])) {
-			$("#event-create-error").text("Karttasijaintia ei voitu lukea.").show();
+		if (!eventCreateLocation || !isFinite(eventCreateLocation.lon) || !isFinite(eventCreateLocation.lat)) {
+			$("#event-create-error").text("Valitse tapahtuman sijainti kartalta.").show();
 			return;
 		}
 
 		var amount = $.trim($("#event-create-amount").val()).replace(/,/g, ".");
 		var price = $.trim($("#event-create-price").val()).replace(/,/g, ".");
+		var engineHourMeter = $.trim($("#event-create-enginehours").val()).replace(/,/g, ".");
+		var isEdit = eventEditId !== null;
 		var payload = {
 			type: $("#event-create-type").val(),
 			timestamp: timestamp,
@@ -1532,16 +1617,18 @@
 			description: $.trim($("#event-create-description").val()),
 			amount: amount === "" ? null : amount,
 			price: price === "" ? null : price,
-			lon: center[0],
-			lat: center[1]
+			engineHourMeter: engineHourMeter === "" ? null : engineHourMeter,
+			lon: eventCreateLocation.lon,
+			lat: eventCreateLocation.lat
 		};
+		if (isEdit) payload.id = eventEditId;
 		var postHeaders = $.extend({}, headers, {"Content-Type": "application/json"});
 		$("#event-create-error").hide().text("");
 		$("#event-create-submit").prop("disabled", true);
 		Show('c-loading');
 
 		corsRequest(
-			apiUrl + '/events/create',
+			apiUrl + (isEdit ? '/events/update' : '/events/create'),
 			"POST",
 			postHeaders,
 			JSON.stringify(payload),
@@ -1550,43 +1637,41 @@
 				if (!response || !response.id) {
 					Hide('c-loading');
 					$("#event-create-submit").prop("disabled", false);
-					$("#event-create-error").text("Tapahtuman luonti epäonnistui.").show();
+					$("#event-create-error").text(isEdit ? "Tapahtuman tallennus epäonnistui." : "Tapahtuman luonti epäonnistui.").show();
 					return;
 				}
 
 				refreshApiData(
 					initEvents,
 					function() {
-						var createdEvent = null;
+						var savedEvent = null;
 						$.each(corsResponse && corsResponse.events ? corsResponse.events : [], function(index, item) {
-							if (String(item.Id) === String(response.id)) createdEvent = item;
+							if (String(item.Id) === String(response.id)) savedEvent = item;
 						});
-						if (!createdEvent) {
+						if (!savedEvent) {
 							Hide('c-loading');
 							$("#event-create-submit").prop("disabled", false);
-							$("#event-create-error").text("Tapahtuma luotiin, mutta sitä ei löytynyt päivitetyltä listalta.").show();
+							$("#event-create-error").text("Tapahtuma tallennettiin, mutta sitä ei löytynyt päivitetyltä listalta.").show();
 							return;
 						}
 
-						activeEvent = createdEvent.NameUrl;
+						activeEvent = savedEvent.NameUrl;
 						initEvents();
 						Hide('c-loading');
 						$("#event-create-submit").prop("disabled", false);
-						$("#event-create-form").hide();
-						$("#event-create-open").show();
-						$("#event-create-info, #event-create-description, #event-create-amount, #event-create-price").val("");
+						closeEventForm(true);
 					},
 					function(err) {
 						Hide('c-loading');
 						$("#event-create-submit").prop("disabled", false);
-						$("#event-create-error").text("Tapahtuma luotiin, mutta listan päivitys epäonnistui: " + extractApiErrorMessage(err)).show();
+						$("#event-create-error").text("Tapahtuma tallennettiin, mutta listan päivitys epäonnistui: " + extractApiErrorMessage(err)).show();
 					}
 				);
 			},
 			function(err) {
 				Hide('c-loading');
 				$("#event-create-submit").prop("disabled", false);
-				$("#event-create-error").text(extractApiErrorMessage(err, "Tapahtuman luonti epäonnistui.")).show();
+				$("#event-create-error").text(extractApiErrorMessage(err, isEdit ? "Tapahtuman tallennus epäonnistui." : "Tapahtuman luonti epäonnistui.")).show();
 			}
 		);
 	});

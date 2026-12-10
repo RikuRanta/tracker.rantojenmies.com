@@ -272,6 +272,7 @@ let trackEditPointLayer = null;
 let trackEditPointModifyInteraction = null;
 let trackEditLineSource = null;
 let trackEditLineLayer = null;
+let eventLocationPickHandler = null;
 
 function getTrackEditPointsFromSource() {
   if (!trackEditPointSource) return [];
@@ -1095,6 +1096,13 @@ function setupLegacyNavionicsBridge() {
       const center = map.getView().getCenter();
       return center ? toLonLat(center, PROJECTION_CODE) : null;
     },
+    setEventLocationMode(handler) {
+      eventLocationPickHandler = typeof handler === 'function' ? handler : null;
+      const target = map && map.getTargetElement();
+      if (target && target.style) {
+        target.style.cursor = eventLocationPickHandler || trackEditModeEnabled ? 'crosshair' : '';
+      }
+    },
     setZoom(zoom) {
       if (!map) return;
       map.getView().setZoom(Number(zoom));
@@ -1141,7 +1149,7 @@ function setupLegacyNavionicsBridge() {
       if (map && typeof map.getTargetElement === 'function') {
         const target = map.getTargetElement();
         if (target && target.style) {
-          target.style.cursor = trackEditModeEnabled ? 'crosshair' : '';
+          target.style.cursor = trackEditModeEnabled || eventLocationPickHandler ? 'crosshair' : '';
         }
       }
 
@@ -1727,6 +1735,26 @@ function createMap(centerLonLat, zoom) {
     })
   });
   map.getViewport().style.backgroundColor = '#ffffff';
+  map.getViewport().style.cursor = eventLocationPickHandler || trackEditModeEnabled ? 'crosshair' : '';
+
+  map.on('singleclick', event => {
+    if (typeof eventLocationPickHandler !== 'function') {
+      return;
+    }
+
+    const handler = eventLocationPickHandler;
+    eventLocationPickHandler = null;
+    event.preventDefault();
+    event.stopPropagation();
+
+    const target = map.getTargetElement();
+    if (target && target.style) {
+      target.style.cursor = trackEditModeEnabled ? 'crosshair' : '';
+    }
+
+    const lonLat = toLonLat(event.coordinate, PROJECTION_CODE);
+    handler(lonLat[0], lonLat[1]);
+  });
 
   map.on('dblclick', event => {
     if (!trackEditModeEnabled || typeof trackEditAddPointHandler !== 'function') {

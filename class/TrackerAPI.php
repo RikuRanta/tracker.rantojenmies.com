@@ -442,7 +442,7 @@ class TrackerAPI extends API {
 			 * POST:/events/create
 			 * Luodaan uusi polttoaine-, kaasu- tai muu tapahtuma
 			 */
-			if ($this->verb !== 'create') {
+			if ($this->verb !== 'create' && $this->verb !== 'update') {
 				throw new Exception('Unknown events verb', 400);
 			}
 
@@ -451,7 +451,10 @@ class TrackerAPI extends API {
 				throw new Exception('Invalid event payload', 400);
 			}
 
-			$output['id'] = $events->CreateEvent($this->imei, $request);
+			/* POST:/events/update muokkaa olemassa olevaa tapahtumaa */
+			$output['id'] = $this->verb === 'update'
+				? $events->UpdateEvent($this->imei, $request)
+				: $events->CreateEvent($this->imei, $request);
 		}
 		else { 
 			throw new Exception('Unsupported method', 405); 

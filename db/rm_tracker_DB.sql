@@ -110,7 +110,7 @@ CREATE TABLE IF NOT EXISTS `Events` (
   `NameUrl` varchar(255) DEFAULT '',
   `Info` varchar(100) NOT NULL,
   `Description` varchar(255) DEFAULT NULL,
-  `Amount` decimal(5,1) DEFAULT NULL,
+  `Amount` decimal(6,2) DEFAULT NULL,
   `Price` decimal(5,2) DEFAULT NULL,
   `Type` enum('Fuel','Gas','EngineHours','Other') NOT NULL,
   `Lat` float(8,6) DEFAULT NULL,

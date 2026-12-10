@@ -1,0 +1,76 @@
+.stats-overlay {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    z-index: 1000;
+    background: #f1f5f9;
+    color: #0f172a;
+    font-family: 'Lato', system-ui, -apple-system, sans-serif;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+}
+.stats-header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 16px;
+    background: #1e90ff;
+    color: #fff;
+    font-size: 18px;
+    font-weight: 700;
+}
+.stats-header .loki-btn {
+    width: auto;
+    margin: 0;
+}
+.stats-container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 16px;
+}
+.stats-status {
+    padding: 40px 0;
+    text-align: center;
+    color: #475569;
+}
+.stats-kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+    margin-bottom: 16px;
+}
+.stats-kpi {
+    background: #fff;
+    border-radius: 10px;
+    padding: 10px 12px;
+    box-shadow: 0 1px 3px rgba(15,23,42,0.1);
+}
+.stats-kpi-label { font-size: 12px; color: #64748b; }
+.stats-kpi-value { font-size: 24px; font-weight: 700; margin: 2px 0; }
+.stats-kpi-sub { font-size: 11px; color: #64748b; min-height: 14px; }
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    gap: 16px;
+    margin-bottom: 16px;
+}
+.stats-card {
+    background: #fff;
+    border-radius: 10px;
+    padding: 12px 14px;
+    box-shadow: 0 1px 3px rgba(15,23,42,0.1);
+}
+.stats-card h3 {
+    margin: 0 0 8px;
+    font-size: 15px;
+}
+.stats-canvas { position: relative; height: 280px; }
+.stats-note { margin-top: 6px; font-size: 11px; color: #64748b; }
+.stats-table-wrap { overflow-x: auto; }
+.stats-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.stats-table th, .stats-table td { padding: 4px 8px; text-align: right; white-space: nowrap; }
+.stats-table th:first-child, .stats-table td:first-child { text-align: left; }
+.stats-table thead th { border-bottom: 2px solid #cbd5e1; }
+.stats-table tbody tr:nth-child(even) { background: #f8fafc; }

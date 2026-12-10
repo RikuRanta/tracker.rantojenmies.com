@@ -103,7 +103,7 @@ class Events {
     }
 
 
-	public function CreateEvent($imei, $data) {
+	private function ValidateEventData($data) {
 		$allowedTypes = array('Fuel', 'Gas', 'Other');
 		if (!isset($data['type']) || !is_string($data['type']) || !in_array($data['type'], $allowedTypes, true)) {
 			throw new Exception('Invalid event type', 400);
@@ -136,8 +136,9 @@ class Events {
 			throw new Exception('Event description must be at most 255 characters', 400);
 		}
 
-		$amount = $this->normalizeEventDecimal(isset($data['amount']) ? $data['amount'] : null, 'amount', 9999.9, 1);
+		$amount = $this->normalizeEventDecimal(isset($data['amount']) ? $data['amount'] : null, 'amount', 9999.9, 2);
 		$price = $this->normalizeEventDecimal(isset($data['price']) ? $data['price'] : null, 'price', 999.99, 2);
+		$engineHourMeter = $this->normalizeEventDecimal(isset($data['engineHourMeter']) ? $data['engineHourMeter'] : null, 'engine hours', 999999999.9, 1);
 
 		if (!isset($data['lat'], $data['lon']) || !is_numeric($data['lat']) || !is_numeric($data['lon'])) {
 			throw new Exception('Event location is required', 400);
@@ -158,9 +159,67 @@ class Events {
 			'lat' => $lat,
 			'lon' => $lon,
 			'placeid' => null,
-			'hours' => null
+			'hours' => $engineHourMeter
 		);
+
+		return $eventData;
+	}
+
+	public function CreateEvent($imei, $data) {
+		$eventData = $this->ValidateEventData($data);
 		$eventId = $this->NewEvent($imei, $eventData);
+		$this->GenerateKml($eventId);
+
+		return $eventId;
+	}
+
+	public function UpdateEvent($imei, $data) {
+		if (!isset($data['id']) || !is_numeric($data['id']) || (int)$data['id'] < 1) {
+			throw new Exception('Invalid event id', 400);
+		}
+		$eventId = (int)$data['id'];
+		$eventData = $this->ValidateEventData($data);
+
+		$yhteys = new Mysql();
+		try {
+			/* Muokattavissa ovat vain polttoaine-, kaasu- ja muut tapahtumat */
+			$sql = $yhteys->prepare("SELECT Id FROM Events WHERE Id=:id AND Imei=:imei AND Type IN ('Fuel','Gas','Other');");
+			$sql->bindParam(':id', $eventId, PDO::PARAM_INT);
+			$sql->bindParam(':imei', $imei, PDO::PARAM_STR);
+			$sql->execute();
+			if (count($sql->fetchAll()) === 0) {
+				throw new Exception('Event not found', 404);
+			}
+
+			$sql = $yhteys->prepare("
+				UPDATE Events
+				SET Timestamp=:timestamp
+					, Info=:info
+					, Description=:description
+					, Amount=:amount
+					, Price=:price
+					, Type=:type
+					, Lat=:lat
+					, Lon=:lon
+					, EngineHourMeter=:hours
+				WHERE Id=:id AND Imei=:imei;");
+			$sql->bindParam(':timestamp', $eventData['timestamp'], PDO::PARAM_STR);
+			$sql->bindParam(':info', $eventData['info'], PDO::PARAM_STR);
+			$sql->bindParam(':description', $eventData['description'], PDO::PARAM_STR);
+			$sql->bindParam(':amount', $eventData['amount'], PDO::PARAM_STR);
+			$sql->bindParam(':price', $eventData['price'], PDO::PARAM_STR);
+			$sql->bindParam(':type', $eventData['type'], PDO::PARAM_STR);
+			$sql->bindParam(':lat', $eventData['lat'], PDO::PARAM_STR);
+			$sql->bindParam(':lon', $eventData['lon'], PDO::PARAM_STR);
+			$sql->bindParam(':hours', $eventData['hours'], PDO::PARAM_STR);
+			$sql->bindParam(':id', $eventId, PDO::PARAM_INT);
+			$sql->bindParam(':imei', $imei, PDO::PARAM_STR);
+			$sql->execute();
+		}
+		catch (PDOException $e) {
+			throw new Exception($e->getMessage());
+		}
+
 		$this->GenerateKml($eventId);
 
 		return $eventId;

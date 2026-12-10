@@ -100,7 +100,7 @@ if ($kirjautunut) {
 	$button_track_editmode = '<button id="track-editmode-toggle" class="loki-btn">Aloita muokkaus</button>';
 	$buttons_track_edit_savecancel = '<button id="track-edit-save" class="loki-btn loki-btn--primary" style="display:none;">Tallenna muutokset</button><button id="track-edit-cancel" class="loki-btn loki-btn--danger" style="display:none;">Peruuta muutokset</button>';
 
-	$button_group_create = '<button id="track-group-create-open" class="c-menu--input" type="button" disabled="disabled" style="width:90%; cursor:pointer;">Luo koontimatka</button>
+	$button_group_create = '<button id="track-group-create-open" class="loki-btn" type="button" disabled="disabled">Luo koontimatka</button>
 	<div id="track-group-create-form" class="track-group-create-form" style="display:none;">
 		<div class="track-group-create-title">Koontimatkan luonti</div>
 		<label for="track-group-name">Nimi</label>
@@ -117,8 +117,9 @@ if ($kirjautunut) {
 	</div>';
 
 	$button_event_create = '<li class="c-menu__item events"><button id="event-create-open" class="loki-btn" type="button">Lis&auml;&auml; tapahtuma</button>
+	<button id="event-edit-open" class="loki-btn" type="button" style="display:none;">Muokkaa tapahtumaa</button>
 	<div id="event-create-form" class="track-group-create-form" style="display:none;">
-		<div class="track-group-create-title">Uusi tapahtuma</div>
+		<div id="event-create-title" class="track-group-create-title">Uusi tapahtuma</div>
 		<label for="event-create-type">Tyyppi</label>
 		<select id="event-create-type">
 			<option value="Fuel">Polttoaine</option>
@@ -135,7 +136,12 @@ if ($kirjautunut) {
 		<input id="event-create-amount" type="text" inputmode="decimal" />
 		<label for="event-create-price">Hinta euroina (valinnainen)</label>
 		<input id="event-create-price" type="text" inputmode="decimal" />
-		<p class="track-group-create-help">Tapahtuman sijainti asetetaan kartan nykyiseen keskikohtaan.</p>
+		<div id="event-create-enginehours-group">
+			<label for="event-create-enginehours">Moottoritunnit (valinnainen)</label>
+			<input id="event-create-enginehours" type="text" inputmode="decimal" />
+		</div>
+		<p id="event-create-location-status" class="track-group-create-help">Tapahtuman sijaintia ei ole vielä valittu.</p>
+		<button id="event-create-location" class="c-menu--input" type="button">Valitse sijainti kartalta</button>
 		<div id="event-create-error" class="event-create-error" role="alert" style="display:none;"></div>
 		<div class="track-group-create-actions">
 			<button id="event-create-submit" class="c-menu--input" type="button">Tallenna</button>
@@ -172,6 +178,7 @@ $output .= '<meta http-equiv="Content-Type" content="text/html; charset=utf-8" /
 <link href="https://fonts.googleapis.com/css?family=Lato&subset=latin,latin-ext" rel="stylesheet" type="text/css">
 <link rel="stylesheet" href="'.$site_baseUrl.'/styles/styles.css" type="text/css">
 <link rel="stylesheet" href="'.$site_baseUrl.'/styles/menu.css" type="text/css">
+<link rel="stylesheet" href="'.$site_baseUrl.'/styles/stats.css" type="text/css">
 <script type="text/javascript" src="'.$site_baseUrl.'/js/jquery.js"></script>
 <script type="text/javascript" src="'.$site_baseUrl.'/js/jquery-dateFormat.min.js"></script>
 <script type="text/javascript" src="'.$site_baseUrl.'/js/menu.js"></script>
@@ -221,13 +228,14 @@ $output .= '<meta http-equiv="Content-Type" content="text/html; charset=utf-8" /
 
 	<!-- Tapahtumat -->
 	<li class="c-menu__item events"><a id="events-events" class="c-menu__link"><select id="events" class="loki-select"></select></a></li>	
-	'.$button_event_create.'
 	<li class="c-menu__item events datetime" style="display:none;"><a id="events-datetime" class="c-menu__link"></a></li>
 	<li class="c-menu__item events desc" style="display:none;"><a id="events-desc" class="c-menu__link"></a></li>
 	<li class="c-menu__item events amount" style="display:none;"><a id="events-amount" class="c-menu__link"></a></li>
 	<li class="c-menu__item events price" style="display:none;"><a id="events-price" class="c-menu__link"></a></li>
 	<li class="c-menu__item events enginehours" style="display:none;"><a id="events-enginehours" class="c-menu__link"></a></li>
-	
+	'.$button_event_create.'
+	<li class="c-menu__item events"><button id="event-stats-open" class="loki-btn" type="button">Polttoainetilastot</button></li>
+
 	<!-- Toiminnot -->
 	<li class="c-menu__item actions-menu">
 		<a id="actions-menu" class="c-menu__link">
@@ -245,6 +253,10 @@ $output .= '<meta http-equiv="Content-Type" content="text/html; charset=utf-8" /
 
 <div id="c-loading"><p><img id="loading" src="'.$site_baseUrl.'/img/loading-box.gif" /><br />Aligning Stars with the Moon...</p></div>
 <div id="c-mask" class="c-mask"></div>
+<div id="stats-overlay" class="stats-overlay" style="display:none;">
+	<div class="stats-header"><span>Polttoainetilastot</span><button id="stats-close" class="loki-btn" type="button">Sulje</button></div>
+	<div id="stats-body" class="stats-container"></div>
+</div>
 
 <script type="text/javascript">
 	var livePosition = '.$toiminnot['livePosition'].';
@@ -259,6 +271,7 @@ $output .= '<meta http-equiv="Content-Type" content="text/html; charset=utf-8" /
 </script>
 <script type="text/javascript" src="'.$site_baseUrl.'/js/initMenu.js"></script>
 <script type="text/javascript" src="'.$site_baseUrl.'/js/initMap.js"></script>
+<script type="text/javascript" src="'.$site_baseUrl.'/js/stats.js"></script>
 <script type="text/javascript" src="'.$site_baseUrl.'/merikortti/masks-data.js"></script>
 <script type="text/javascript">
 	var callback = '.$toiminnot['callback'].'; 
