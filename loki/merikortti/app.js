@@ -1090,6 +1090,11 @@ function setupLegacyNavionicsBridge() {
       if (!map) return;
       map.getView().setCenter(fromLonLat([Number(lon), Number(lat)], PROJECTION_CODE));
     },
+    getCenter() {
+      if (!map) return null;
+      const center = map.getView().getCenter();
+      return center ? toLonLat(center, PROJECTION_CODE) : null;
+    },
     setZoom(zoom) {
       if (!map) return;
       map.getView().setZoom(Number(zoom));

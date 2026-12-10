@@ -102,6 +102,86 @@ class Events {
 
     }
 
+
+	public function CreateEvent($imei, $data) {
+		$allowedTypes = array('Fuel', 'Gas', 'Other');
+		if (!isset($data['type']) || !is_string($data['type']) || !in_array($data['type'], $allowedTypes, true)) {
+			throw new Exception('Invalid event type', 400);
+		}
+
+		if (!isset($data['timestamp']) || !is_string($data['timestamp'])) {
+			throw new Exception('Event timestamp is required', 400);
+		}
+		$timestamp = DateTime::createFromFormat('!Y-m-d\TH:i', $data['timestamp']);
+		$timestampErrors = DateTime::getLastErrors();
+		if (!$timestamp || ($timestampErrors && ($timestampErrors['warning_count'] > 0 || $timestampErrors['error_count'] > 0)) || $timestamp->format('Y-m-d\TH:i') !== $data['timestamp']) {
+			throw new Exception('Invalid event timestamp', 400);
+		}
+
+		if (!isset($data['info']) || !is_string($data['info'])) {
+			throw new Exception('Event title is required', 400);
+		}
+		$info = trim($data['info']);
+		$infoLength = preg_match_all('/./us', $info);
+		if ($infoLength === false || $infoLength < 1 || $infoLength > 100) {
+			throw new Exception('Event title must be between 1 and 100 characters', 400);
+		}
+
+		if (isset($data['description']) && $data['description'] !== null && !is_string($data['description'])) {
+			throw new Exception('Invalid event description', 400);
+		}
+		$description = isset($data['description']) ? trim($data['description']) : '';
+		$descriptionLength = preg_match_all('/./us', $description);
+		if ($descriptionLength === false || $descriptionLength > 255) {
+			throw new Exception('Event description must be at most 255 characters', 400);
+		}
+
+		$amount = $this->normalizeEventDecimal(isset($data['amount']) ? $data['amount'] : null, 'amount', 9999.9, 1);
+		$price = $this->normalizeEventDecimal(isset($data['price']) ? $data['price'] : null, 'price', 999.99, 2);
+
+		if (!isset($data['lat'], $data['lon']) || !is_numeric($data['lat']) || !is_numeric($data['lon'])) {
+			throw new Exception('Event location is required', 400);
+		}
+		$lat = (float)$data['lat'];
+		$lon = (float)$data['lon'];
+		if (!is_finite($lat) || !is_finite($lon) || $lat < -90 || $lat > 90 || $lon < -180 || $lon > 180) {
+			throw new Exception('Invalid event location', 400);
+		}
+
+		$eventData = array(
+			'timestamp' => $timestamp->format('Y-m-d H:i:s'),
+			'info' => $info,
+			'description' => $description === '' ? null : $description,
+			'amount' => $amount,
+			'price' => $price,
+			'type' => $data['type'],
+			'lat' => $lat,
+			'lon' => $lon,
+			'placeid' => null,
+			'hours' => null
+		);
+		$eventId = $this->NewEvent($imei, $eventData);
+		$this->GenerateKml($eventId);
+
+		return $eventId;
+	}
+
+	private function normalizeEventDecimal($value, $field, $maximum, $scale) {
+		if ($value === null) return null;
+		if (!is_string($value) && !is_numeric($value)) {
+			throw new Exception('Invalid event ' . $field, 400);
+		}
+
+		$normalized = str_replace(',', '.', trim((string)$value));
+		if ($normalized === '') return null;
+		$pattern = '/^\d+(?:\.\d{1,' . $scale . '})?$/D';
+		if (!preg_match($pattern, $normalized) || (float)$normalized > $maximum) {
+			throw new Exception('Invalid event ' . $field, 400);
+		}
+
+		return $normalized;
+	}
+
 	
     public function RedoKml($imei) {	
 	
@@ -127,9 +207,15 @@ class Events {
 			$pisteet = $sql->fetchAll()[0];
 
 			$ico_name = $pisteet['Type'] == 'Fuel' ? 'refuel.png' : 'gas-refil.png';
+            $infoXml = htmlspecialchars((string)$pisteet['Info'], ENT_QUOTES | ENT_XML1, 'UTF-8');
+            $descriptionXml = htmlspecialchars((string)$pisteet['Description'], ENT_QUOTES | ENT_XML1, 'UTF-8');
+            $eventUrlJs = json_encode($pisteet['NameUrl'], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
+            $eventUrlHtml = htmlspecialchars($eventUrlJs, ENT_QUOTES, 'UTF-8');
+            $placemarkLink = '<a onClick="activeEvent='.$eventUrlHtml.'; initEvents();" href="#">'.$infoXml.'</a>';
+            $placemarkLink = str_replace(']]>', ']]]]><![CDATA[>', $placemarkLink);
 						
 			/* Koostetaan kml-aineisto */
-			$kml = "<?xml version='1.0' encoding='UTF-8'?><kml xmlns='http://earth.google.com/kml/2.2'><Document><name>{$pisteet['Info']}</name><Placemark><name><![CDATA[<a onClick=\"activeEvent='{$pisteet['NameUrl']}'; initEvents();\" href=\"#\">{$pisteet['Info']}</a>]]></name><description>{$pisteet['Description']}</description><styleUrl>#placemark</styleUrl><Point><coordinates>{$pisteet['Lon']},{$pisteet['Lat']},0.00</coordinates></Point></Placemark><Style id='placemark'><styleUrl>#placemark</styleUrl><IconStyle><color>ffFFFFFF</color><scale>1.1</scale><Icon><href>https://www.rantojenmies.com/loki/img/{$ico_name}</href></Icon></IconStyle><LabelStyle><scale>0.0</scale></LabelStyle></Style></Document></kml>";
+            $kml = "<?xml version='1.0' encoding='UTF-8'?><kml xmlns='http://earth.google.com/kml/2.2'><Document><name>{$infoXml}</name><Placemark><name><![CDATA[{$placemarkLink}]]></name><description>{$descriptionXml}</description><styleUrl>#placemark</styleUrl><Point><coordinates>{$pisteet['Lon']},{$pisteet['Lat']},0.00</coordinates></Point></Placemark><Style id='placemark'><styleUrl>#placemark</styleUrl><IconStyle><color>ffFFFFFF</color><scale>1.1</scale><Icon><href>https://www.rantojenmies.com/loki/img/{$ico_name}</href></Icon></IconStyle><LabelStyle><scale>0.0</scale></LabelStyle></Style></Document></kml>";
 			$kml = trim($kml);
 						
 			/* Tallennetaan aineisto kantaan */

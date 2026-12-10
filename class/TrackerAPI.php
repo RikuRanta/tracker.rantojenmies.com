@@ -27,6 +27,8 @@ class TrackerAPI extends API {
 
 	protected $testmode;
 
+	protected $authenticated = false;
+
 	protected $path_Id;
 	
 	protected $place_Id;
@@ -71,6 +73,8 @@ class TrackerAPI extends API {
 
 		if ($exp < $now) return false;
 		if ($iat > ($now + 60)) return false;
+
+		$this->authenticated = isset($payload['authenticated']) && $payload['authenticated'] === true;
 
 		return true;
 	}
@@ -430,7 +434,25 @@ class TrackerAPI extends API {
 			}
 			
 		}	
-		
+		else if ($this->method == 'POST') {
+			if (!$this->authenticated) {
+				throw new Exception('Authentication required', 403);
+			}
+			/**
+			 * POST:/events/create
+			 * Luodaan uusi polttoaine-, kaasu- tai muu tapahtuma
+			 */
+			if ($this->verb !== 'create') {
+				throw new Exception('Unknown events verb', 400);
+			}
+
+			$request = json_decode($this->file, true);
+			if (!is_array($request)) {
+				throw new Exception('Invalid event payload', 400);
+			}
+
+			$output['id'] = $events->CreateEvent($this->imei, $request);
+		}
 		else { 
 			throw new Exception('Unsupported method', 405); 
 		}

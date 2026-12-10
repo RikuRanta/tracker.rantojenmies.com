@@ -716,20 +716,29 @@
 			
 			var last = corsResponse['paths'].length - 1;
 			var strStartDate_Prev = "";
+			var strStartYear_Prev = "";
+			var $yearGroup = null;
 			var lastVisible;
 			var matchedActivePath = false;
 			var pendingCreatedGroupId = pendingGroupPathId === null ? null : String(pendingGroupPathId);
 			
 			/* Listataan reitit pudostusvalikkoon */
-			$paths.find("option").remove();  	
+			$paths.empty();
 			$.each(corsResponse['paths'], function(index, item) { 
 						
 				if (item.Visible == 1 && item.Ready == 1) {
 					
 					/* Valikon välitosikko */
+					var strStartYear = $.format.date(item.Start, "yyyy");
 					var strStartDate = $.format.date(item.Start, "yyyy - M");
+					if (strStartYear_Prev != strStartYear) {
+						$yearGroup = $("<optgroup></optgroup>").attr("label", strStartYear);
+						$paths.append($yearGroup);
+						strStartYear_Prev = strStartYear;
+						strStartDate_Prev = "";
+					}
 					if (strStartDate_Prev != strStartDate) {
-						$paths.append("<option value=\"\" disabled=disabled>" + strStartDate + "</option>");
+						$yearGroup.append($("<option></option>").val("").prop("disabled", true).text(strStartDate));
 						strStartDate_Prev = strStartDate;
 					}		
 					
@@ -740,7 +749,7 @@
 						.attr("data-path-id", item.Id)
 						.attr("data-group", item.Group)
 						.text(String.fromCharCode(160) + item.Name);
-					$paths.append($option);
+					$yearGroup.append($option);
 					lastVisible = index;
 					
 					/* Onko reitti annettu urlissa? */
@@ -897,30 +906,36 @@
 		
 		navionics.hideBalloons();
 		
-		var last = corsResponse['events'].length - 1;
+		var eventItems = Array.isArray(corsResponse['events']) ? $.grep(corsResponse['events'], function(item) {
+			return item.Type !== 'EngineHours';
+		}) : [];
+		var last = eventItems.length - 1;
 		var strStartDate_Prev = "";
+		var selectedEvent = null;
 
 		/* Listataan tapahtumat pudostusvalikkoon */
-		$events.find("option").remove();  	
-		$.each(corsResponse['events'], function(index, item) { 
-
-			/* Piilotetaan moottorituntitapahtumat */
-			if (item.Type === 'EngineHours') return;
+		$events.empty();
+		$.each(eventItems, function(index, item) {
 
 			/* Valikon välitosikko */
 			var strStartDate = $.format.date(item.Timestamp, "yyyy - M");
 			if (strStartDate_Prev != strStartDate) {
-				$events.append("<option value=\"\" disabled=disabled>" + strStartDate + "</option>");
+				$events.append($("<option></option>").val("").prop("disabled", true).text(strStartDate));
 				strStartDate_Prev = strStartDate;
 			}		
 
 			/* Lisätään tapahtuma valikkoon */
-			$events.append("<option value=\"" + item.Url + "\" data-name-url=\"" + item.NameUrl + "\">" + item.Name + "</option>"); 
+			$events.append(
+				$("<option></option>")
+					.val(item.Url)
+					.attr("data-name-url", item.NameUrl)
+					.text(item.Name)
+			);
 						
 			/* Onko satama annettu urlissa? */
 			if (item.NameUrl == activeEvent) {
 				$events.val(item.Url);
-				updateEventsInfo(item);	
+				selectedEvent = item;
 				navionics.setSafeCenter(item.Lon,item.Lat);
 				navionics.setZoom(10);
 				//$events.attr('data-group', item.Group);
@@ -933,18 +948,29 @@
 				
 		});
 		
-		/* Oletuksena näytetään viimeisin tapahtuma (ellei tapahtumaa ole annettu urlissa) */
-		if (activeEvent == '') {
-			$events.val(corsResponse['events'][last].Url);
-			updateEventsInfo(corsResponse['events'][last]);
-			activeEvent = corsResponse['events'][last].NameUrl;
+		/* Oletuksena näytetään viimeisin tapahtuma, jos valintaa ei löydy */
+		if (!selectedEvent && last >= 0) {
+			selectedEvent = eventItems[last];
+			$events.val(selectedEvent.Url);
+			navionics.setSafeCenter(selectedEvent.Lon, selectedEvent.Lat);
+			navionics.setZoom(10);
+			activeEvent = selectedEvent.NameUrl;
 			/* Päivitetään URL */
 			window.history.pushState("object or string", siteHeader, "/"+siteFolder+"/tapahtumat/"+activeEvent);
 
-		}			
+		}
+
+		if (last < 0) {
+			activeEvent = '';
+			updateMenu('events', 'Tapahtumat', null);
+			$('.events.datetime, .events.desc, .events.amount, .events.price, .events.enginehours').hide();
+			slideLeft.open();
+			return;
+		}
 				
 		/* Päivitetään menun näkyvyys */
 		updateMenu('events', 'Tapahtumat', null);
+		if (selectedEvent) updateEventsInfo(selectedEvent);
 		
 		/* Tarkistetaan LIVE!-sijainnin status tietyllä intervallilla */
 		if (corsResponse['live'][0]) { checkLiveStatus(corsResponse['live'][0].UrlInfo); }
@@ -1088,11 +1114,19 @@
 		let unit = data.Type == 'Fuel' ? ' litraa' : ' kg';
 
 		$("#events-datetime").html("Ajankohta:<br />"+strDate+' klo '+strTime);		
-		$("#events-desc").html(data.Description);
-		$("#events-amount").html("Määrä: "+data.Amount+unit);
-		$("#events-price").html("Hinta: "+data.Price+" €");
+		$("#events-desc").text(data.Description || '');
+		if (data.Amount === null || data.Amount === '') {
+			$("#events-amount").hide();
+		} else {
+			$("#events-amount").text("Määrä: "+data.Amount+unit).show();
+		}
+		if (data.Price === null || data.Price === '') {
+			$("#events-price").hide();
+		} else {
+			$("#events-price").text("Hinta: "+data.Price+" €").show();
+		}
 		if (data.Type == 'Fuel') {
-			$("#events-enginehours").html("Moottorin tunnit: "+data.EngineHourMeter);
+			$("#events-enginehours").text("Moottorin tunnit: "+data.EngineHourMeter);
 			$("#events-enginehours").show();
 		}
 		else {
@@ -1275,7 +1309,8 @@
 		var nextPathUrl = advanceToNextPathAfterEngineHourSave ? getNextTrackPathUrl(selectedPathUrl) : null;
 		let path_id = $("#path option:selected").data("path-id");
 		var url = apiUrl+'/path/'+path_id;
-		var obj = { "EngineHourMeter": $("#track-enginehours-input").val() }
+		var engineHourMeter = $("#track-enginehours-input").val().trim().replace(/,/g, ".");
+		var obj = { "EngineHourMeter": engineHourMeter }
 		var data = JSON.stringify(obj);
 		var xhr = corsRequest(url, method, headers, data);
 		
@@ -1459,6 +1494,102 @@
 	if (typeof trackerUserAuthenticated !== 'undefined' && trackerUserAuthenticated === true) {
 		setTrackPointEditMode(false);
 	}
+
+	$("#event-create-open").on("click", function() {
+		var now = new Date();
+		now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+		$("#event-create-timestamp").val(now.toISOString().slice(0, 16));
+		$("#event-create-error").hide().text("");
+		$(this).hide();
+		$("#event-create-form").show();
+	});
+
+	$("#event-create-cancel").on("click", function() {
+		$("#event-create-form").hide();
+		$("#event-create-open").show();
+		$("#event-create-error").hide().text("");
+	});
+
+	$("#event-create-submit").on("click", function() {
+		var info = $.trim($("#event-create-info").val());
+		var timestamp = $("#event-create-timestamp").val();
+		var center = window.navionics && typeof window.navionics.getCenter === 'function' ? window.navionics.getCenter() : null;
+		if (!info || !timestamp) {
+			$("#event-create-error").text("Anna tapahtuman otsikko ja ajankohta.").show();
+			return;
+		}
+		if (!center || !isFinite(center[0]) || !isFinite(center[1])) {
+			$("#event-create-error").text("Karttasijaintia ei voitu lukea.").show();
+			return;
+		}
+
+		var amount = $.trim($("#event-create-amount").val()).replace(/,/g, ".");
+		var price = $.trim($("#event-create-price").val()).replace(/,/g, ".");
+		var payload = {
+			type: $("#event-create-type").val(),
+			timestamp: timestamp,
+			info: info,
+			description: $.trim($("#event-create-description").val()),
+			amount: amount === "" ? null : amount,
+			price: price === "" ? null : price,
+			lon: center[0],
+			lat: center[1]
+		};
+		var postHeaders = $.extend({}, headers, {"Content-Type": "application/json"});
+		$("#event-create-error").hide().text("");
+		$("#event-create-submit").prop("disabled", true);
+		Show('c-loading');
+
+		corsRequest(
+			apiUrl + '/events/create',
+			"POST",
+			postHeaders,
+			JSON.stringify(payload),
+			function() {
+				var response = corsResponse_POST;
+				if (!response || !response.id) {
+					Hide('c-loading');
+					$("#event-create-submit").prop("disabled", false);
+					$("#event-create-error").text("Tapahtuman luonti epäonnistui.").show();
+					return;
+				}
+
+				refreshApiData(
+					initEvents,
+					function() {
+						var createdEvent = null;
+						$.each(corsResponse && corsResponse.events ? corsResponse.events : [], function(index, item) {
+							if (String(item.Id) === String(response.id)) createdEvent = item;
+						});
+						if (!createdEvent) {
+							Hide('c-loading');
+							$("#event-create-submit").prop("disabled", false);
+							$("#event-create-error").text("Tapahtuma luotiin, mutta sitä ei löytynyt päivitetyltä listalta.").show();
+							return;
+						}
+
+						activeEvent = createdEvent.NameUrl;
+						initEvents();
+						Hide('c-loading');
+						$("#event-create-submit").prop("disabled", false);
+						$("#event-create-form").hide();
+						$("#event-create-open").show();
+						$("#event-create-info, #event-create-description, #event-create-amount, #event-create-price").val("");
+					},
+					function(err) {
+						Hide('c-loading');
+						$("#event-create-submit").prop("disabled", false);
+						$("#event-create-error").text("Tapahtuma luotiin, mutta listan päivitys epäonnistui: " + extractApiErrorMessage(err)).show();
+					}
+				);
+			},
+			function(err) {
+				Hide('c-loading');
+				$("#event-create-submit").prop("disabled", false);
+				$("#event-create-error").text(extractApiErrorMessage(err, "Tapahtuman luonti epäonnistui.")).show();
+			}
+		);
+	});
 
 	$("#track-group-create-open").on("click", function() {
 		$(this).hide();

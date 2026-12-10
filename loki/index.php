@@ -7,7 +7,7 @@ function base64url_encode($data) {
 	return rtrim(strtr(base64_encode($data), '+/', '-_'), '=');
 }
 
-function create_tracker_api_token($imei) {
+function create_tracker_api_token($imei, $authenticated) {
 	$secret = getenv('TRACKER_SHARED_SECRET');
 	if ($secret === false || trim($secret) === '') {
 		throw new Exception('Missing TRACKER_SHARED_SECRET for API token signing.');
@@ -16,6 +16,7 @@ function create_tracker_api_token($imei) {
 	$iat = time();
 	$payload = [
 		'imei' => (string)$imei,
+		'authenticated' => (bool)$authenticated,
 		'iat' => $iat,
 		'exp' => $iat + 3600,
 	];
@@ -28,7 +29,7 @@ function create_tracker_api_token($imei) {
 	
 $site_baseUrl = url();	
 $tracker_apiUrl = 'https://tracker.rantojenmies.com';
-$tracker_apiToken = create_tracker_api_token($config_imei);
+$tracker_apiToken = create_tracker_api_token($config_imei, $kirjautunut);
 $appJsVersion = @filemtime(__DIR__.'/merikortti/app.js');
 if (!$appJsVersion) {
 	$appJsVersion = time();
@@ -82,6 +83,7 @@ $button_group_kml = '';
 $button_track_editmode = '';
 $buttons_track_edit_savecancel = '';
 $button_group_create = '';
+$button_event_create = '';
 $tracker_api_PostUrl = $tracker_apiUrl.'/init';
 
 if ($kirjautunut) {
@@ -92,7 +94,7 @@ if ($kirjautunut) {
 
 	$button_places_kml = '<button id="places-summarykml-regen" class="loki-btn">Generoi kaikki satamat uudelleen</button>';
 
-	$input_track_enginehours = '<img id="track-enginehours-edit" style="float:right; margin:10px;width:30px;height:30px;" src="'.$site_baseUrl.'/img/edit-white.png" /><input type="number" class="c-menu--input" style="display:none;" id="track-enginehours-input" value="" /placeholder="K&auml;ytt&ouml;tuntimittarin lukema" ><img id="track-enginehours-cancel" style="display:none;float:right; margin:10px 5px 10px 0;width:30px;height:30px;" src="'.$site_baseUrl.'/img/cancel-white.png" /><img id="track-enginehours-save" style="display:none;float:right;margin:10px 5px 10px 0;width:30px;height:30px;" src="'.$site_baseUrl.'/img/save-white.png" />';
+	$input_track_enginehours = '<img id="track-enginehours-edit" style="float:right; margin:10px;width:30px;height:30px;" src="'.$site_baseUrl.'/img/edit-white.png" /><input type="text" inputmode="decimal" class="c-menu--input" style="display:none;" id="track-enginehours-input" value="" placeholder="K&auml;ytt&ouml;tuntimittarin lukema" /><img id="track-enginehours-cancel" style="display:none;float:right; margin:10px 5px 10px 0;width:30px;height:30px;" src="'.$site_baseUrl.'/img/cancel-white.png" /><img id="track-enginehours-save" style="display:none;float:right;margin:10px 5px 10px 0;width:30px;height:30px;" src="'.$site_baseUrl.'/img/save-white.png" />';
 
 	$button_group_kml = '<button id="track-groupkml-regen" class="loki-btn">Generoi reitti uudelleen</button>';
 	$button_track_editmode = '<button id="track-editmode-toggle" class="loki-btn">Aloita muokkaus</button>';
@@ -113,6 +115,33 @@ if ($kirjautunut) {
 			<button id="track-group-create-cancel" class="c-menu--input" type="button">Peruuta</button>
 		</div>
 	</div>';
+
+	$button_event_create = '<li class="c-menu__item events"><button id="event-create-open" class="loki-btn" type="button">Lis&auml;&auml; tapahtuma</button>
+	<div id="event-create-form" class="track-group-create-form" style="display:none;">
+		<div class="track-group-create-title">Uusi tapahtuma</div>
+		<label for="event-create-type">Tyyppi</label>
+		<select id="event-create-type">
+			<option value="Fuel">Polttoaine</option>
+			<option value="Gas">Kaasu</option>
+			<option value="Other">Muu</option>
+		</select>
+		<label for="event-create-timestamp">Ajankohta</label>
+		<input id="event-create-timestamp" type="datetime-local" />
+		<label for="event-create-info">Otsikko</label>
+		<input id="event-create-info" type="text" maxlength="100" />
+		<label for="event-create-description">Kuvaus</label>
+		<textarea id="event-create-description" maxlength="255"></textarea>
+		<label for="event-create-amount">Määrä (valinnainen)</label>
+		<input id="event-create-amount" type="text" inputmode="decimal" />
+		<label for="event-create-price">Hinta euroina (valinnainen)</label>
+		<input id="event-create-price" type="text" inputmode="decimal" />
+		<p class="track-group-create-help">Tapahtuman sijainti asetetaan kartan nykyiseen keskikohtaan.</p>
+		<div id="event-create-error" class="event-create-error" role="alert" style="display:none;"></div>
+		<div class="track-group-create-actions">
+			<button id="event-create-submit" class="c-menu--input" type="button">Tallenna</button>
+			<button id="event-create-cancel" class="c-menu--input" type="button">Peruuta</button>
+		</div>
+	</div></li>';
 
 	$tracker_api_PostUrl = '';
 }
@@ -192,6 +221,7 @@ $output .= '<meta http-equiv="Content-Type" content="text/html; charset=utf-8" /
 
 	<!-- Tapahtumat -->
 	<li class="c-menu__item events"><a id="events-events" class="c-menu__link"><select id="events" class="loki-select"></select></a></li>	
+	'.$button_event_create.'
 	<li class="c-menu__item events datetime" style="display:none;"><a id="events-datetime" class="c-menu__link"></a></li>
 	<li class="c-menu__item events desc" style="display:none;"><a id="events-desc" class="c-menu__link"></a></li>
 	<li class="c-menu__item events amount" style="display:none;"><a id="events-amount" class="c-menu__link"></a></li>

@@ -331,7 +331,8 @@ body.has-active-menu {
 }
 
 .track-group-create-form input,
-.track-group-create-form select {
+.track-group-create-form select,
+.track-group-create-form textarea {
 	box-sizing: border-box;
 	width: 100%;
 	height: 36px;
@@ -342,6 +343,19 @@ body.has-active-menu {
 	font-family: 'Lato', serif;
 	font-size: 14px;
 	letter-spacing: normal;
+}
+
+.track-group-create-form textarea {
+	min-height: 72px;
+	resize: vertical;
+}
+
+.event-create-error {
+	margin: 8px 0;
+	color: #ffe4e6;
+	font-size: 12px;
+	line-height: 1.35;
+	letter-spacing: 0.2px;
 }
 
 .track-group-create-help {
@@ -532,4 +546,8 @@ body.has-active-menu {
 .loki-select:focus {
     outline: 2px solid rgba(255,255,255,0.8);
     outline-offset: 2px;
+}
+
+#path option[data-group="1"] {
+    font-weight: 700;
 }
