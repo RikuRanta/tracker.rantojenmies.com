@@ -214,6 +214,10 @@ class TrackerAPI extends API {
 		/** Tietojen muutokset (POST) */
 		else if ($this->method == 'POST') {
 
+			if (!$this->authenticated) {
+				throw new Exception('Authentication required', 403);
+			}
+
 			if ($this->verb) {
 			
 				switch ($this->verb) {
@@ -349,6 +353,10 @@ class TrackerAPI extends API {
 		
 		/** Tietojen muutokset (POST) */
 		else if ($this->method == 'POST') {
+
+			if (!$this->authenticated) {
+				throw new Exception('Authentication required', 403);
+			}
 
 			if ($this->verb) {
 			

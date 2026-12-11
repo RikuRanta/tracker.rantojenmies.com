@@ -71,29 +71,6 @@ class Math {
 		
 	}	
 
-
-	public static function SumTimes($time1 = "00:00:00", $time2 = "00:00:00"){
-			$time2_arr = [];
-			$time1 = $time1;
-			$time2_arr = explode(":", $time2);
-			//Hour
-			if(isset($time2_arr[0]) && $time2_arr[0] != ""){
-				$time1 = $time1." +".$time2_arr[0]." hours";
-				$time1 = date("H:i:s", strtotime($time1));
-			}
-			//Minutes
-			if(isset($time2_arr[1]) && $time2_arr[1] != ""){
-				$time1 = $time1." +".$time2_arr[1]." minutes";
-				$time1 = date("H:i:s", strtotime($time1));
-			}
-			//Seconds
-			if(isset($time2_arr[2]) && $time2_arr[2] != ""){
-				$time1 = $time1." +".$time2_arr[2]." seconds";
-				$time1 = date("H:i:s", strtotime($time1));
-			}
-
-			return date("H:i:s ", strtotime($time1));
-	}
 	
 }
 

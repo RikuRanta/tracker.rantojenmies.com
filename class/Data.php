@@ -166,12 +166,34 @@ class Data {
     }
 
 	
+	/** Escapes text for use inside KML/XML elements */
+	public static function XmlText($value) {
+		return htmlspecialchars((string)$value, ENT_QUOTES | ENT_XML1, 'UTF-8');
+	}
+
+	/** Builds the CDATA-safe link that selects a place from a KML balloon */
+	public static function PlaceLinkCdata($nameUrl, $name) {
+		$urlJs = json_encode((string)$nameUrl, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
+		$link = '<a onClick="activePlace='.htmlspecialchars($urlJs, ENT_QUOTES, 'UTF-8').'; initPlaces();" href="#">'.htmlspecialchars((string)$name, ENT_QUOTES, 'UTF-8').'</a>';
+		return '<![CDATA['.str_replace(']]>', ']]]]><![CDATA[>', $link).']]>';
+	}
+
+	/** Removes markup and control characters from user supplied text */
+	public static function CleanText($value, $maxLength) {
+		$value = trim(strip_tags((string)$value));
+		$value = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', '', $value);
+		return function_exists('mb_substr') ? mb_substr($value, 0, $maxLength, 'UTF-8') : substr($value, 0, $maxLength);
+	}
+
+
 	/**
 	* reverse geocoding via google maps api
 	* convert lat/lon into a name
 	*/
 	function reverse_geocode($lat, $lon) {
-		$url = "http://maps.google.com/maps/api/geocode/json?latlng=$lat,$lon&sensor=false";
+		$lat = (float)$lat;
+		$lon = (float)$lon;
+		$url = "https://maps.google.com/maps/api/geocode/json?latlng=$lat,$lon&sensor=false";
 		$data = json_decode(file_get_contents($url));
 		if (!isset($data->results[0]->formatted_address)){
 			return "Tuntematon paikka";
@@ -256,24 +278,6 @@ class Data {
     }	
  	
 	
-    public function UpdateProcessedStaging($id) {
-
-        $yhteys = new Mysql();
-        $sql = $yhteys->prepare("UPDATE DataStaging SET Processed='1' WHERE Id=:id;");
-        $sql->bindParam(':id', $id, PDO::PARAM_INT);
-
-        try {
-            $sql->execute();
-            return 1;
-            }
-        catch (PDOException $e) {
-            echo $e->getMessage();
-            return 0;
-            }            
-
-    }	
-
-
 	public function UpdateProcessedStagingBatch($ids) {
 
 		if (!is_array($ids) || count($ids) === 0) return 1;

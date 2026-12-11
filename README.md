@@ -49,6 +49,8 @@ The project reads runtime variables from environment variables.
    - `TRACKER_ALLOWED_ORIGINS=https://tracker.rantojenmies.com,https://www.rantojenmies.com`
    - `TRACKER_ENABLE_JSONP=true|false`
    - `TRACKER_SHARED_SECRET=<required for API token validation>`
+   - `TRACKER_WP_LOAD=/var/www/www.rantojenmies.com/wp-load.php` (UI host; required for editing in Loki, see `SECURITY.md`)
+   - `TRACKER_ALLOW_COOKIE_AUTH=true|false` (legacy, insecure cookie-name login check; default off)
 
 Notes:
 - DB connection values are used by both `conf/config.php` and `api/conf/config.php`.

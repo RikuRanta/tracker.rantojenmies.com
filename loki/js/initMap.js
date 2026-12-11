@@ -365,31 +365,6 @@
 		return dLat * dLat + dLon * dLon;
 	}
 
-	function requestManualPoints(pathId, onDone, onError) {
-		if (!pathId) {
-			if (typeof onError === 'function') onError();
-			return;
-		}
-
-		corsRequest(
-			apiUrl + '/path/manual-points/' + String(pathId),
-			'GET',
-			headers,
-			'',
-			function(respText) {
-				try {
-					var parsed = JSON.parse(respText);
-					if (typeof onDone === 'function') onDone(parsed);
-				} catch (e) {
-					if (typeof onError === 'function') onError(e);
-				}
-			},
-			function(err) {
-				if (typeof onError === 'function') onError(err);
-			}
-		);
-	}
-
 	function requestEditablePoints(pathId, onDone, onError) {
 		if (!pathId) {
 			if (typeof onError === 'function') onError();
@@ -920,7 +895,7 @@
 		$.each(corsResponse['places'], function(index, item) { 
 									
 			/* Lisätään satama valikkoon */
-			$places.append("<option value=\"" + item.Url + "\" data-group=\"" + item.Group + "\">" + item.Name + "</option>"); 
+			$places.append($("<option></option>").val(item.Url).attr("data-group", item.Group).text(item.Name)); 
 			
 			/* Onko satama annettu urlissa? */
 			if (item.NameUrl == activePlace) {
@@ -1186,7 +1161,7 @@
 			let desc = data.Description != '' ? data.Description : '(kohteen kuvaus puuttuu)';
 
 			$("#places-desc").css('display', 'block')
-			$("#places-desc").html(desc);
+			$("#places-desc").text(desc);
 			if(document.getElementById('places-desc-input') !== null) $("#places-desc-input").val(data.Description);
 			if(document.getElementById('places-name-input') !== null) $("#places-name-input").val(data.Name);
 			
@@ -1226,7 +1201,12 @@
 			$('.places.desc, .places.visited, .places.visited-paths').hide();
 		}
 	
-		$("#places-sticky-link").html("Pysyvä linkki: <a href=\"https://www.rantojenmies.com/"+siteFolder+"/satamat/"+data.NameUrl+"\" style=\"font-size:60%;letter-spacing:normal;font-weight:normal;word-wrap:break-word;color:#dcdcdc\" target=\"_blank\">https://www.rantojenmies.com/"+siteFolder+"/satamat/"+data.NameUrl+"</a>");
+		var placeStickyUrl = "https://www.rantojenmies.com/" + siteFolder + "/satamat/" + data.NameUrl;
+		$("#places-sticky-link").empty().append("Pysyvä linkki: ").append(
+			$("<a></a>").attr({"href": placeStickyUrl, "target": "_blank", "rel": "noopener"})
+				.css({"font-size": "60%", "letter-spacing": "normal", "font-weight": "normal", "word-wrap": "break-word", "color": "#dcdcdc"})
+				.text(placeStickyUrl)
+		);
 
 	}	
 

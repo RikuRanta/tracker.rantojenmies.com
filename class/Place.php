@@ -39,7 +39,9 @@ class Place extends Data {
 			$nameUrl  = strtolower(preg_replace($removeChars, $replaceWith, str_replace(' ', '-', str_replace(',', '', $pisteet[0]['Name']))));			
 						
 			/* Koostetaan kml-aineisto */
-			$kml = "<?xml version='1.0' encoding='UTF-8'?><kml xmlns='http://earth.google.com/kml/2.2'><Document><name>{$pisteet[0]['Name']}</name><Placemark><name><![CDATA[<a onClick=\"activePlace='".$nameUrl."'; initPlaces();\" href=\"#\">{$pisteet[0]['Name']}</a>]]></name><description>{$pisteet[0]['Description']}</description><styleUrl>#placemark</styleUrl><Point><coordinates>{$pisteet[0]['Lon']},{$pisteet[0]['Lat']},0.00</coordinates></Point></Placemark><Style id='placemark'><styleUrl>#placemark</styleUrl><IconStyle><color>ffFFFFFF</color><scale>1.1</scale><Icon><href>https://www.rantojenmies.com/loki/img/here-blue.png</href></Icon></IconStyle><LabelStyle><scale>0.0</scale></LabelStyle></Style></Document></kml>";
+			$nameXml = Data::XmlText($pisteet[0]['Name']);
+			$descXml = Data::XmlText($pisteet[0]['Description']);
+			$kml = "<?xml version='1.0' encoding='UTF-8'?><kml xmlns='http://earth.google.com/kml/2.2'><Document><name>{$nameXml}</name><Placemark><name>".Data::PlaceLinkCdata($nameUrl, $pisteet[0]['Name'])."</name><description>{$descXml}</description><styleUrl>#placemark</styleUrl><Point><coordinates>".(float)$pisteet[0]['Lon'].",".(float)$pisteet[0]['Lat'].",0.00</coordinates></Point></Placemark><Style id='placemark'><styleUrl>#placemark</styleUrl><IconStyle><color>ffFFFFFF</color><scale>1.1</scale><Icon><href>https://www.rantojenmies.com/loki/img/here-blue.png</href></Icon></IconStyle><LabelStyle><scale>0.0</scale></LabelStyle></Style></Document></kml>";
 			$kml = trim($kml);
 						
 			/* Tallennetaan aineisto kantaan */
@@ -92,7 +94,7 @@ class Place extends Data {
 			foreach ($places as $place) {
 				
 				/* Koostetaan kml-aineisto */
-				$kml .= "<Placemark><name><![CDATA[<a onClick=\"activePlace='{$place['NameUrl']}'; initPlaces();\" href=\"#\">{$place['Name']}</a>]]></name><description>{$place['Description']}</description><styleUrl>#placemark</styleUrl><Point><coordinates>{$place['Lon']},{$place['Lat']},0.00</coordinates></Point></Placemark>";
+				$kml .= "<Placemark><name>".Data::PlaceLinkCdata($place['NameUrl'], $place['Name'])."</name><description>".Data::XmlText($place['Description'])."</description><styleUrl>#placemark</styleUrl><Point><coordinates>".(float)$place['Lon'].",".(float)$place['Lat'].",0.00</coordinates></Point></Placemark>";
 				$kml = trim($kml);
 				
 			}
@@ -238,14 +240,22 @@ class Place extends Data {
 			");
 		
 		$json = json_decode($data);
-        $sql->bindParam(':name', $json->{'name'}, PDO::PARAM_STR);
-        $sql->bindParam(':desc', $json->{'description'}, PDO::PARAM_STR);
+		if (!is_object($json) || !isset($json->name) || !is_string($json->name)) {
+			throw new Exception('Invalid place payload', 400);
+		}
+		$placeName = Data::CleanText($json->name, 100);
+		$placeDesc = Data::CleanText(isset($json->description) && is_string($json->description) ? $json->description : '', 2000);
+		if ($placeName === '') {
+			throw new Exception('Place name is required', 400);
+		}
+        $sql->bindParam(':name', $placeName, PDO::PARAM_STR);
+        $sql->bindParam(':desc', $placeDesc, PDO::PARAM_STR);
         $sql->bindParam(':nameUrl', $nameUrl, PDO::PARAM_STR);		
         $sql->bindParam(':imei', $imei, PDO::PARAM_STR);
 
 		$removeChars = array('/å/', '/ä/', '/ö/', '/Å/', '/Ä/', '/Ö/');
 		$replaceWith = array('a', 'a', 'o', 'A', 'A', 'O');
-		$newUrl = strtolower(preg_replace($removeChars, $replaceWith, str_replace(' ', '-', str_replace(',', '', $json->{'name'}))));					
+		$newUrl = strtolower(preg_replace($removeChars, $replaceWith, str_replace(' ', '-', str_replace(',', '', $placeName))));					
         $sql->bindParam(':newUrl', $newUrl, PDO::PARAM_STR);		
 
         try {
@@ -257,7 +267,7 @@ class Place extends Data {
             return 1;
 		}
         catch (PDOException $e) {
-            echo $e->getMessage();
+            error_log($e->getMessage());
             return 0;
 		}            
 

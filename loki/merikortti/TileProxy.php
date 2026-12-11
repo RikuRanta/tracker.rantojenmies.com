@@ -114,6 +114,11 @@ $zoom = (int)$z;
 $tileCol = (int)$col;
 $tileRow = (int)$row;
 
+if (strlen($z) > 2 || $zoom > 22 || strlen($col) > 8 || strlen($row) > 8 || $tileCol >= (1 << $zoom) || $tileRow >= (1 << $zoom)) {
+	http_response_code(400);
+	exit('Invalid tile coordinates');
+}
+
 $wmtsLayer = layer_slug_to_wmts($layer);
 if ($wmtsLayer === null) {
 	http_response_code(400);
@@ -130,25 +135,8 @@ function bool_text(bool $value): string {
 
 function emit_no_store_diag_headers(string $cacheDir, string $cacheFile, string $stage, string $errorMessage = ''): void {
 	header('X-Tile-Write-Stage: ' . $stage);
-	header('X-Tile-Cache-Dir: ' . $cacheDir);
-	header('X-Tile-Cache-File: ' . $cacheFile);
-	header('X-Tile-Cache-Root: ' . TILE_CACHE_DIR);
-	$resolvedRoot = @realpath(TILE_CACHE_DIR);
-	header('X-Tile-Cache-Root-Resolved: ' . ($resolvedRoot !== false ? $resolvedRoot : 'unresolved'));
-	header('X-Tile-Cache-Root-Writable: ' . bool_text(is_writable(TILE_CACHE_DIR)));
-	header('X-Tile-Cache-Dir-Exists: ' . bool_text(is_dir($cacheDir)));
-	header('X-Tile-Cache-Dir-Writable: ' . bool_text(is_dir($cacheDir) && is_writable($cacheDir)));
 	if ($errorMessage !== '') {
-		header('X-Tile-Write-Error: ' . substr($errorMessage, 0, 220));
-	}
-	if (function_exists('posix_geteuid') && function_exists('posix_getpwuid')) {
-		$euid = posix_geteuid();
-		$user = posix_getpwuid($euid);
-		if (is_array($user) && isset($user['name'])) {
-			header('X-Tile-PHP-User: ' . (string)$user['name']);
-		} else {
-			header('X-Tile-PHP-EUID: ' . (string)$euid);
-		}
+		error_log('TileProxy write error at ' . $stage . ': ' . $errorMessage . ' (' . $cacheFile . ')');
 	}
 }
 

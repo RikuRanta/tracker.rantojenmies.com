@@ -21,8 +21,9 @@
 
 ## API and frontend contracts
 - Non-cache API endpoints require headers in `TrackerAPI::__construct()`:
-  - `X-Api-Key` (must match configured key)
+  - `X-Api-Token` (HMAC-signed token from `TRACKER_SHARED_SECRET`, bound to IMEI; see `SECURITY.md`)
   - `X-Api-Imei` (device scope)
+- All `POST` endpoints require a token with `authenticated: true` (set by `loki/php/General.php` via WordPress login check, `TRACKER_WP_LOAD`).
 - Optional headers used by backend logic: `X-Api-Pathid`, `X-Api-Placeid`, `X-Api-Testmode`.
 - Frontend (`loki/index.php` + `loki/js/*.js`) calls API with `corsRequest()` and these headers; keep this contract unchanged.
 - Typical frontend write patterns:
@@ -41,7 +42,8 @@
 - Run batch processing manually: `php process.php`
 - Run local web server for API/UI smoke checks: `php -S localhost:8000 -t .`
 - Quick endpoint smoke test (PowerShell):
-  - `curl "http://localhost:8000/api/index.php?request=init" -H "X-Api-Key: ..." -H "X-Api-Imei: ..."`
+  - `curl "http://localhost:8000/api/index.php?request=init" -H "X-Api-Token: ..." -H "X-Api-Imei: ..."`
+- Place/path names and descriptions are sanitized with `Data::CleanText` and KML text is escaped with `Data::XmlText`/`Data::PlaceLinkCdata`; keep using them when adding KML fields.
 
 ## Project-specific conventions
 - Keep manual `require_once(...)` includes; this project does not use Composer autoload.

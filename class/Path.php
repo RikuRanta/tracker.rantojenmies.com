@@ -67,8 +67,8 @@ class Path extends Data {
 		if (!is_string($name)) {
 			throw new Exception('Group name must be a string.', 400);
 		}
-		$name = trim($name);
-		if (preg_match('/\A[^\r\n]{1,100}\z/u', $name) !== 1) {
+		$name = Data::CleanText($name, 100);
+		if ($name === '') {
 			throw new Exception('Group name must contain 1 to 100 characters.', 400);
 		}
 
@@ -966,13 +966,13 @@ class Path extends Data {
 					$startTime = strtotime($piste['Timestamp']);
 					$startKlo = date('G:i', $startTime);
 					$startDate = date('j.n.y', $startTime);					
-					$kml_placemarks .= "<Placemark><name><![CDATA[<a onClick=\"activePlace='{$startPlace['NameUrl']}'; initPlaces();\" href=\"#\">{$startPlace['Name']}</a>]]></name><description>Lähtö klo $startKlo</description><styleUrl>#placemark-start</styleUrl><Point><coordinates>{$piste['Lon']},{$piste['Lat']},0.00</coordinates></Point></Placemark>";
+					$kml_placemarks .= "<Placemark><name>".Data::PlaceLinkCdata($startPlace['NameUrl'], $startPlace['Name'])."</name><description>Lähtö klo $startKlo</description><styleUrl>#placemark-start</styleUrl><Point><coordinates>{$piste['Lon']},{$piste['Lat']},0.00</coordinates></Point></Placemark>";
 				}
 				else if ($piste['Path_Info'] == 'End') {
 					$endPlace = $this->CheckPlace($id, $piste, $imei);
 					$endTime = strtotime($piste['Timestamp']);
 					$endKlo = date('G:i', $endTime);
-					$kml_placemarks .= "<Placemark><name><![CDATA[<a onClick=\"activePlace='{$endPlace['NameUrl']}'; initPlaces();\" href=\"#\">{$endPlace['Name']}</a>]]></name><description>Perillä klo $endKlo</description><styleUrl>#placemark-end</styleUrl><Point><coordinates>{$piste['Lon']},{$piste['Lat']},0.00</coordinates></Point></Placemark>";
+					$kml_placemarks .= "<Placemark><name>".Data::PlaceLinkCdata($endPlace['NameUrl'], $endPlace['Name'])."</name><description>Perillä klo $endKlo</description><styleUrl>#placemark-end</styleUrl><Point><coordinates>{$piste['Lon']},{$piste['Lat']},0.00</coordinates></Point></Placemark>";
 					break;
 				}
 			}
@@ -983,7 +983,7 @@ class Path extends Data {
 				$endTime = strtotime($lastPiste['Timestamp']);
 				$endKlo = date('G:i', $endTime);
 				$startDate = date('j.n.y', $endTime);
-				$kml_placemarks .= "<Placemark><name><![CDATA[<a onClick=\"activePlace='{$endPlace['NameUrl']}'; initPlaces();\" href=\"#\">{$endPlace['Name']}</a>]]></name><description>Perillä klo $endKlo</description><styleUrl>#placemark-end</styleUrl><Point><coordinates>{$lastPiste['Lon']},{$lastPiste['Lat']},0.00</coordinates></Point></Placemark>";
+				$kml_placemarks .= "<Placemark><name>".Data::PlaceLinkCdata($endPlace['NameUrl'], $endPlace['Name'])."</name><description>Perillä klo $endKlo</description><styleUrl>#placemark-end</styleUrl><Point><coordinates>{$lastPiste['Lon']},{$lastPiste['Lat']},0.00</coordinates></Point></Placemark>";
 				
 			}
 
@@ -1218,14 +1218,14 @@ class Path extends Data {
 				
 				/* Onko viimeinen matka? */
 				if ($path === end($paths))  {
-					$kml_placemarks .= "<Placemark><name><![CDATA[<a onClick=\"activePlace='{$path['StartPlaceUrl']}'; initPlaces();\" href=\"#\">{$path['StartPlace']} ($date)</a>]]></name><description></description><styleUrl>#placemark</styleUrl><Point><coordinates>{$path['StartLon']},{$path['StartLat']},0.00</coordinates></Point></Placemark>";	
-					$kml_placemarks .= "<Placemark><name><![CDATA[<a onClick=\"activePlace='{$path['EndPlaceUrl']}'; initPlaces();\" href=\"#\">{$path['EndPlace']} ($date)</a>]]></name><description></description><styleUrl>#placemark</styleUrl><Point><coordinates>{$path['EndLon']},{$path['EndLat']},0.00</coordinates></Point></Placemark>";
+					$kml_placemarks .= "<Placemark><name>".Data::PlaceLinkCdata($path['StartPlaceUrl'], $path['StartPlace']." ($date)")."</name><description></description><styleUrl>#placemark</styleUrl><Point><coordinates>{$path['StartLon']},{$path['StartLat']},0.00</coordinates></Point></Placemark>";	
+					$kml_placemarks .= "<Placemark><name>".Data::PlaceLinkCdata($path['EndPlaceUrl'], $path['EndPlace']." ($date)")."</name><description></description><styleUrl>#placemark</styleUrl><Point><coordinates>{$path['EndLon']},{$path['EndLat']},0.00</coordinates></Point></Placemark>";
 					$endDate = date('j.n.', strtotime($path['End']));
 					$endPlace_Id = $path['EndPlace_Id'];
 					break;
 				}
 				else {
-					$kml_placemarks .= "<Placemark><name><![CDATA[<a onClick=\"activePlace='{$path['StartPlaceUrl']}'; initPlaces();\" href=\"#\">{$path['StartPlace']} ($date)</a>]]></name><description></description><styleUrl>#placemark</styleUrl><Point><coordinates>{$path['StartLon']},{$path['StartLat']},0.00</coordinates></Point></Placemark>";	
+					$kml_placemarks .= "<Placemark><name>".Data::PlaceLinkCdata($path['StartPlaceUrl'], $path['StartPlace']." ($date)")."</name><description></description><styleUrl>#placemark</styleUrl><Point><coordinates>{$path['StartLon']},{$path['StartLat']},0.00</coordinates></Point></Placemark>";	
 				}
 
 			}

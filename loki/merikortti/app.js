@@ -1999,25 +1999,6 @@ function pickPreferredLayer(layerNames, exactNames = [], patterns = [], excluded
   return null;
 }
 
-function getBrowserPosition() {
-  return new Promise(resolve => {
-    if (!navigator.geolocation) {
-      resolve({lon: FALLBACK_CENTER[0], lat: FALLBACK_CENTER[1], fromBrowser: false});
-      return;
-    }
-
-    navigator.geolocation.getCurrentPosition(
-      pos => resolve({
-        lon: pos.coords.longitude,
-        lat: pos.coords.latitude,
-        fromBrowser: true
-      }),
-      () => resolve({lon: FALLBACK_CENTER[0], lat: FALLBACK_CENTER[1], fromBrowser: false}),
-      {enableHighAccuracy: false, timeout: 8000, maximumAge: 300000}
-    );
-  });
-}
-
 function createMap(centerLonLat, zoom) {
   scaleLineControl = new ScaleLine({units: 'nautical'});
   map = new Map({

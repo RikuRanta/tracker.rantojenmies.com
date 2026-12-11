@@ -5,6 +5,8 @@
  * @copyright 2012
  */
  
+require_once('Data.php');
+
 class Events {
 
 
@@ -327,7 +329,7 @@ class Events {
 			foreach ($places as $place) {
 				
 				/* Koostetaan kml-aineisto */
-				$kml .= "<Placemark><name><![CDATA[<a onClick=\"activePlace='{$place['NameUrl']}'; initPlaces();\" href=\"#\">{$place['Name']}</a>]]></name><description>{$place['Description']}</description><styleUrl>#placemark</styleUrl><Point><coordinates>{$place['Lon']},{$place['Lat']},0.00</coordinates></Point></Placemark>";
+				$kml .= "<Placemark><name>".Data::PlaceLinkCdata($place['NameUrl'], $place['Name'])."</name><description>".Data::XmlText($place['Description'])."</description><styleUrl>#placemark</styleUrl><Point><coordinates>".(float)$place['Lon'].",".(float)$place['Lat'].",0.00</coordinates></Point></Placemark>";
 				$kml = trim($kml);
 				
 			}
