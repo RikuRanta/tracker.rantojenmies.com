@@ -77,22 +77,46 @@
    * Open Menu.
    */
   Menu.prototype.open = function() {
+    if (this.options.type === 'slide-left') {
+      this.body.classList.remove('loki-sidebar-closed');
+      var sidebarToggle = document.querySelector('#c-button--slide-left');
+      if (sidebarToggle) {
+        sidebarToggle.setAttribute('aria-expanded', 'true');
+        sidebarToggle.setAttribute('aria-label', 'Sulje sivupalkki');
+      }
+    }
     this.body.classList.add('has-active-menu');
     this.wrapper.classList.add('has-' + this.options.type);
     this.menu.classList.add('is-active');
     this.mask.classList.add('is-active');
     this.disableMenuOpeners();
+    window.setTimeout(function() {
+      if (window.navionics && window.navionics.updateSize) window.navionics.updateSize();
+      if (window.TrackSpeed && window.TrackSpeed.redraw) window.TrackSpeed.redraw();
+    }, 200);
   };
 
   /**
    * Close Menu.
    */
   Menu.prototype.close = function() {
+    if (this.options.type === 'slide-left') {
+      this.body.classList.add('loki-sidebar-closed');
+      var sidebarToggle = document.querySelector('#c-button--slide-left');
+      if (sidebarToggle) {
+        sidebarToggle.setAttribute('aria-expanded', 'false');
+        sidebarToggle.setAttribute('aria-label', 'Avaa sivupalkki');
+      }
+    }
     this.body.classList.remove('has-active-menu');
     this.wrapper.classList.remove('has-' + this.options.type);
     this.menu.classList.remove('is-active');
     this.mask.classList.remove('is-active');
     this.enableMenuOpeners();
+    window.setTimeout(function() {
+      if (window.navionics && window.navionics.updateSize) window.navionics.updateSize();
+      if (window.TrackSpeed && window.TrackSpeed.redraw) window.TrackSpeed.redraw();
+    }, 200);
   };
 
   /**

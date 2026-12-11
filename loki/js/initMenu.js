@@ -9,12 +9,17 @@
 	});
 	
 	var slideLeftBtn = document.querySelector('#c-button--slide-left');
-	$("#c-button--slide-left").css( "z-index", 11 );
 	$("#c-loading").css( "z-index", 199 );
+	if (window.matchMedia && window.matchMedia('(max-width: 768px)').matches) {
+		document.body.classList.add('loki-sidebar-closed');
+		slideLeftBtn.setAttribute('aria-expanded', 'false');
+		slideLeftBtn.setAttribute('aria-label', 'Avaa sivupalkki');
+	}
 	
 	slideLeftBtn.addEventListener('click', function(e) {
-	  e.preventDefault;
-	  slideLeft.open();
+	  e.preventDefault();
+	  if (document.body.classList.contains('loki-sidebar-closed')) slideLeft.open();
+	  else slideLeft.close();
 	}); 
 
 	
@@ -48,10 +53,24 @@
 		if (disabled !== 'true') updateMenu(liClass, title, callback);
 		
 	});
+
+	$('#actions-menu .icons').on('keydown', function(event) {
+		if (event.key === 'Enter' || event.key === ' ') {
+			event.preventDefault();
+			$(this).trigger('click');
+		}
+	});
 	
 	
 	/* Päivitetään menun sisältö */
 	function updateMenu(id, title, callback) {
+		document.body.setAttribute('data-loki-view', id);
+		$('#actions-menu .icons').removeClass('track-active places-active events-active live-active rantojenmies-active').attr('aria-pressed', 'false');
+		var activeIcon = document.querySelector('#actions-menu .icons#' + id);
+		if (activeIcon) {
+			activeIcon.classList.add(id + '-active');
+			activeIcon.setAttribute('aria-pressed', 'true');
+		}
 		
 		/* Suoritetaan annettu funktio (jos on ajettavaa) */
 		if (callback !== null) window[callback]();	
@@ -64,7 +83,7 @@
 
 		/* Piilotetaan lisätietokentät ryhmiltä */
 		let group = $('#place').find(":selected").data('group');
-		if (id == 'places' && group == 'Summary') { $('.desc, .visited, .visited-paths').hide(); }
+		if (id == 'places' && group == 'Summary') { $('.places.desc, .places.visited, .places.visited-paths').hide(); }
 
 	}
 	

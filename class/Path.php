@@ -747,12 +747,149 @@ class Path extends Data {
 	
 		
 
+    private function EncodeKmlPointData($legs) {
+		$encodedLegs = array();
+		foreach ($legs as $leg) {
+			$records = array();
+			$previousTimestamp = null;
+			foreach ($leg as $point) {
+				$timestamp = (string)$point['Timestamp'];
+				$currentTimestamp = strtotime($timestamp);
+				if ($currentTimestamp === false) {
+					throw new Exception('Invalid timestamp in KML point data.');
+				}
+				// Store one full timestamp per leg and elapsed seconds for the remaining points.
+				$timeValue = $previousTimestamp === null ? $timestamp : (string)max(0, $currentTimestamp - $previousTimestamp);
+				$speed = is_numeric($point['Speed']) ? $point['Speed'] : '';
+				$records[] = $timeValue.'|'.$speed;
+				$previousTimestamp = $currentTimestamp;
+			}
+			$encodedLegs[] = implode(';', $records);
+		}
+		return implode('!', $encodedLegs);
+	}
+
+	private function FillManualPointSpeeds($pointSets) {
+		foreach ($pointSets as $setIndex => $points) {
+			$count = count($points);
+			for ($i = 0; $i < $count; $i++) {
+				if (empty($points[$i]['IsManual']) || is_numeric($points[$i]['Speed'])) {
+					continue;
+				}
+				// Manual points have no measured speed, so derive it from the neighbouring segment.
+				$neighbourIndex = $i > 0 ? $i - 1 : ($i + 1 < $count ? $i + 1 : null);
+				if ($neighbourIndex === null) {
+					continue;
+				}
+				$seconds = abs(strtotime($points[$i]['Timestamp']) - strtotime($points[$neighbourIndex]['Timestamp']));
+				if ($seconds <= 0) {
+					continue;
+				}
+				$segment = Math::CalculateGCDB($points[$neighbourIndex], $points[$i], true);
+				if (isset($segment['distance']) && is_numeric($segment['distance'])) {
+					$pointSets[$setIndex][$i]['Speed'] = round((float)$segment['distance'] / 1852 / $seconds * 3600, 1);
+				}
+			}
+		}
+		return $pointSets;
+	}
+
+	private function SplitKmlPointLegs($pointSets) {
+		$validPointSets = array();
+		foreach ($pointSets as $points) {
+			$currentSet = array();
+			foreach ($points as $point) {
+				$timestamp = strtotime($point['Timestamp']);
+				if ($timestamp === false) {
+					throw new Exception('Invalid timestamp in KML point data.');
+				}
+				$validCoordinates = is_numeric($point['Lat']) && is_numeric($point['Lon'])
+					&& (float)$point['Lat'] >= -90 && (float)$point['Lat'] <= 90
+					&& (float)$point['Lon'] >= -180 && (float)$point['Lon'] <= 180;
+				if (!$validCoordinates) {
+					if (count($currentSet) > 0) {
+						$validPointSets[] = $currentSet;
+						$currentSet = array();
+					}
+					continue;
+				}
+				$currentSet[] = $point;
+			}
+			if (count($currentSet) > 0) {
+				$validPointSets[] = $currentSet;
+			}
+		}
+		$pointSets = $this->FillManualPointSpeeds($validPointSets);
+
+		$intervals = array();
+		foreach ($pointSets as $points) {
+			for ($i = 1; $i < count($points); $i++) {
+				$previousTimestamp = strtotime($points[$i - 1]['Timestamp']);
+				$currentTimestamp = strtotime($points[$i]['Timestamp']);
+				if ($previousTimestamp === false || $currentTimestamp === false) {
+					throw new Exception('Invalid timestamp in KML point data.');
+				}
+				$seconds = $currentTimestamp - $previousTimestamp;
+				if ($seconds > 0 && $seconds <= 600 && empty($points[$i - 1]['IsManual']) && empty($points[$i]['IsManual'])) {
+					$intervals[] = $seconds;
+				}
+			}
+		}
+		sort($intervals, SORT_NUMERIC);
+		$gapSeconds = count($intervals) > 0 ? max(30, $intervals[(int)floor((count($intervals) - 1) / 2)] * 3) : 90;
+
+		$legs = array();
+		foreach ($pointSets as $points) {
+			$currentLeg = array();
+			$previousTimestamp = null;
+			$previousManual = false;
+			foreach ($points as $point) {
+				$currentTimestamp = strtotime($point['Timestamp']);
+				if ($currentTimestamp === false) {
+					throw new Exception('Invalid timestamp in KML point data.');
+				}
+				$currentManual = !empty($point['IsManual']);
+				// Manually added points are sparse by nature, so they never break the route.
+				if ($previousTimestamp !== null && !$previousManual && !$currentManual && $currentTimestamp - $previousTimestamp > $gapSeconds) {
+					if (count($currentLeg) > 0) {
+						$legs[] = $currentLeg;
+					}
+					$currentLeg = array();
+				}
+				$currentLeg[] = $point;
+				$previousTimestamp = $currentTimestamp;
+				$previousManual = $currentManual;
+			}
+			if (count($currentLeg) > 0) {
+				$legs[] = $currentLeg;
+			}
+		}
+		return $legs;
+	}
+
+	private function BuildKmlRouteGeometry($legs) {
+		$lineStrings = array();
+		foreach ($legs as $leg) {
+			$coordinates = '';
+			foreach ($leg as $point) {
+				$coordinates .= "{$point['Lon']},{$point['Lat']},0.000000 ";
+			}
+			if ($coordinates !== '') {
+				$lineStrings[] = "<LineString><altitudeMode>clampToGround</altitudeMode><coordinates>$coordinates</coordinates></LineString>";
+			}
+		}
+		if (count($lineStrings) === 1) {
+			return $lineStrings[0];
+		}
+		return '<MultiGeometry>'.implode('', $lineStrings).'</MultiGeometry>';
+	}
+
     public function GenerateKml($id, $imei) {
 
         $yhteys = new Mysql();
 		/* Haetaan matkan pisteet kannasta */
 		$sql = $yhteys->prepare("
-			SELECT p.Id, p.Lat, p.Lon, p.Distance, p.Timestamp, p.Path_Info
+			SELECT p.Id, p.Lat, p.Lon, p.Distance, p.Timestamp, p.Path_Info, p.Speed
 			FROM (
 				SELECT
 					da.Id AS Id,
@@ -761,7 +898,9 @@ class Path extends Data {
 					da.Distance,
 					da.Timestamp,
 					da.Path_Info,
-					0 AS SourceSort
+					da.Speed,
+					0 AS SourceSort,
+					0 AS IsManual
 				FROM DataArchive da
 				WHERE da.Path_Id=:id
 
@@ -774,7 +913,9 @@ class Path extends Data {
 					COALESCE(mp.Distance, 0) AS Distance,
 					mp.Timestamp,
 					NULL AS Path_Info,
-					1 AS SourceSort
+					NULL AS Speed,
+					1 AS SourceSort,
+					1 AS IsManual
 				FROM PathManualPoint mp
 				WHERE mp.Path_Id=:id2
 				  AND mp.Deleted=0
@@ -801,11 +942,17 @@ class Path extends Data {
 			$startDate = '';
 			$lastPiste = null;
 			$previousPointForDistance = null;
+			$routePoints = array();
 			
 			foreach ($pisteet as $piste) {
 				$lastPiste = $piste;
 				
-				$coordinates .= "{$piste['Lon']},{$piste['Lat']},0.000000 ";
+				if (is_numeric($piste['Lat']) && is_numeric($piste['Lon'])
+					&& (float)$piste['Lat'] >= -90 && (float)$piste['Lat'] <= 90
+					&& (float)$piste['Lon'] >= -180 && (float)$piste['Lon'] <= 180) {
+					$coordinates .= "{$piste['Lon']},{$piste['Lat']},0.000000 ";
+				}
+				$routePoints[] = $piste;
 				if ($previousPointForDistance !== null) {
 					$segment = Math::CalculateGCDB($previousPointForDistance, $piste, true);
 					if (isset($segment['distance']) && is_numeric($segment['distance'])) {
@@ -881,7 +1028,11 @@ class Path extends Data {
 			$description = "$distance mailia, kesto $durationHours, $speedAvg solmua";
 			
 			/* Koostetaan kml-aineisto */
-			$kml = "<?xml version='1.0' encoding='UTF-8'?><kml xmlns='http://earth.google.com/kml/2.2'><Document><name>$newName</name><Style id='TrackStyle'><LineStyle><width>6.0</width><color>CC1400FF</color></LineStyle></Style><Placemark id='linestring1'><name>$newName ($startDate)</name><styleUrl>#TrackStyle</styleUrl><description>$description</description><LineString><altitudeMode>clampToGround</altitudeMode><coordinates>$coordinates</coordinates></LineString></Placemark>$kml_placemarks$kml_styles</Document></kml>";
+			$pointLegs = $this->SplitKmlPointLegs(array($routePoints));
+			$kmlGeometry = $this->BuildKmlRouteGeometry($pointLegs);
+			$pointDataValue = htmlspecialchars($this->EncodeKmlPointData($pointLegs), ENT_XML1, 'UTF-8');
+			$kmlPointData = "<ExtendedData><Data name='trackPointData'><value>$pointDataValue</value></Data></ExtendedData>";
+			$kml = "<?xml version='1.0' encoding='UTF-8'?><kml xmlns='http://earth.google.com/kml/2.2'><Document><name>$newName</name><Style id='TrackStyle'><LineStyle><width>3.5</width><color>FF4444EF</color></LineStyle></Style><Placemark id='linestring1'><name>$newName ($startDate)</name><styleUrl>#TrackStyle</styleUrl><description>$description</description>$kmlPointData$kmlGeometry</Placemark>$kml_placemarks$kml_styles</Document></kml>";
 			$kml = trim($kml);
 			
 			
@@ -973,7 +1124,8 @@ class Path extends Data {
 		/* Haetaan matkan pisteet kannasta */
         $sql = $yhteys->prepare("
 				SELECT 
-					  p.Name
+					  p.Id
+					, p.Name
 					, p.NameUrl
 					, s.Id	AS `StartPlace_Id`	
 					, s.Name	AS `StartPlace`
@@ -1016,9 +1168,38 @@ class Path extends Data {
 			if (!is_array($paths) || count($paths) === 0) {
 				return true;
 			}
+
+			$pathIds = array_map(function($path) { return (int)$path['Id']; }, $paths);
+			$pathPlaceholders = implode(',', array_fill(0, count($pathIds), '?'));
+			$pointSql = $yhteys->prepare("
+				SELECT p.Path_Id, p.Timestamp, p.Speed, p.Lat, p.Lon, p.IsManual
+				FROM (
+					SELECT da.Path_Id, da.Timestamp, da.Speed, da.Lat, da.Lon, da.Id, 0 AS SourceSort, 0 AS IsManual
+					FROM DataArchive da
+					WHERE da.Path_Id IN ($pathPlaceholders)
+
+					UNION ALL
+
+					SELECT mp.Path_Id, mp.Timestamp, NULL AS Speed, mp.Lat, mp.Lon, mp.Id, 1 AS SourceSort, 1 AS IsManual
+					FROM PathManualPoint mp
+					WHERE mp.Path_Id IN ($pathPlaceholders)
+					  AND mp.Deleted=0
+				) p
+				ORDER BY p.Path_Id, p.Timestamp, p.SourceSort, p.Id;
+			");
+			$placeholderIndex = 1;
+			foreach (array_merge($pathIds, $pathIds) as $pathId) {
+				$pointSql->bindValue($placeholderIndex++, $pathId, PDO::PARAM_INT);
+			}
+			$pointSql->execute();
+			$pointDataByPath = array();
+			foreach ($pointSql->fetchAll() as $point) {
+				$pointDataByPath[(int)$point['Path_Id']][] = $point;
+			}
 			
 			/* Muodostetaan koordinaattitietue */
 			$coordinates = '';
+			$pointData = array();
 			$distance = 0;	
 			$eng_hours = 0;	
 			$kml_placemarks = '';			
@@ -1027,6 +1208,9 @@ class Path extends Data {
 			foreach ($paths as $path) {
 				
 				$coordinates .= $path['KmlPoints'];
+				if (isset($pointDataByPath[(int)$path['Id']])) {
+					$pointData[] = $pointDataByPath[(int)$path['Id']];
+				}
 				$distance += $path['Distance'];
 				$eng_hours += $path['EngineHours'];
 				$duration += strtotime("1970-01-01 {$path['Duration']} UTC");
@@ -1061,7 +1245,11 @@ class Path extends Data {
 			$description = "$distance mailia, keskinopeus $speedAvg solmua"; //matka-aika $durationHours, 
 			
 			/* Koostetaan kml-aineisto */
-			$kml = "<?xml version='1.0' encoding='UTF-8'?><kml xmlns='http://earth.google.com/kml/2.2'><Document><name>$groupName</name><Style id='TrackStyle'><LineStyle><width>6.0</width><color>CC1400FF</color></LineStyle></Style><Placemark id='linestring1'><name>$groupName ($startDate - $endDate)</name><styleUrl>#TrackStyle</styleUrl><description>$description</description><LineString><altitudeMode>clampToGround</altitudeMode><coordinates>$coordinates</coordinates></LineString></Placemark>$kml_placemarks$kml_styles</Document></kml>";
+			$pointLegs = $this->SplitKmlPointLegs($pointData);
+			$kmlGeometry = $this->BuildKmlRouteGeometry($pointLegs);
+			$pointDataValue = htmlspecialchars($this->EncodeKmlPointData($pointLegs), ENT_XML1, 'UTF-8');
+			$kmlPointData = "<ExtendedData><Data name='trackPointData'><value>$pointDataValue</value></Data></ExtendedData>";
+			$kml = "<?xml version='1.0' encoding='UTF-8'?><kml xmlns='http://earth.google.com/kml/2.2'><Document><name>$groupName</name><Style id='TrackStyle'><LineStyle><width>3.5</width><color>FF4444EF</color></LineStyle></Style><Placemark id='linestring1'><name>$groupName ($startDate - $endDate)</name><styleUrl>#TrackStyle</styleUrl><description>$description</description>$kmlPointData$kmlGeometry</Placemark>$kml_placemarks$kml_styles</Document></kml>";
 			$kml = trim($kml);
 			
 			/* Määritellään reitin url */

@@ -643,6 +643,7 @@
 			livePositionEnabled = true
 			$('#live').attr('data-callback', 'initLivePosition');	
 			$('#live').removeAttr('data-disabled');
+			$('#live').attr('aria-disabled', 'false');
 			$('#live').removeClass('live-passive').addClass('live');
 			clearInterval(statusIntervalId);
 		}
@@ -652,6 +653,7 @@
 			livePositionEnabled = false;
 			$('#live').removeAttr('data-callback');	
 			$('#live').attr('data-disabled', 'true');
+			$('#live').attr('aria-disabled', 'true');
 			$('#live').removeClass('live').addClass('live-passive');
 		}
 		
@@ -1056,13 +1058,33 @@
 		var strDate = $.format.date(data.Start, "d.M.yyyy");
 		var strStart = $.format.date(data.Start, "H:mm");
 		var strEnd = $.format.date(data.End, "H:mm");
+		var isGroup = String(data.Group) === "1";
+		var dateText = isGroup ? strDate + " – " + $.format.date(data.End, "d.M.yyyy") : strDate;
+		function formatSummaryNumber(value) {
+			return value === null || value === "" || typeof value === "undefined" ? "–" : String(value).replace(".", ",");
+		}
+		function formatSummaryWithUnit(value, unit) {
+			var formatted = formatSummaryNumber(value);
+			return formatted === "–" ? formatted : formatted + " " + unit;
+		}
+		function setSummaryRow(id, label, value) {
+			$(id).empty()
+				.append($("<span></span>").addClass("track-summary-label").text(label))
+				.append($("<strong></strong>").addClass("track-summary-value").text(value || "–"));
+		}
 
-		$("#track-date").html("Pvm: "+strDate);		
-		$("#track-time").html("Aika: "+strStart+"-"+strEnd);
-		$("#track-duration").html("Kesto: "+data.Duration);
-		$("#track-distance").html("Matka: "+data.Distance+" mailia");
-		$("#track-speed").html("Keskinopeus: "+data.Speed_Avg+" solmua");
-		$("#track-enginehours").html("Moottoritunnit: "+data.EngineHours+"<br />(yht. "+data.EngineHourMeter+")");
+		setSummaryRow("#track-date", "Pvm", dateText);
+		$("#track-time").toggle(!isGroup);
+		if (!isGroup) setSummaryRow("#track-time", "Aika", strStart + "–" + strEnd);
+		setSummaryRow("#track-duration", "Kesto", data.Duration);
+		setSummaryRow("#track-distance", "Matka", formatSummaryWithUnit(data.Distance, "NM"));
+		setSummaryRow("#track-speed", "Keskinopeus", formatSummaryWithUnit(data.Speed_Avg, "kn"));
+		$("#track-max-speed-value").text("–");
+		if (window.TrackSpeed && typeof window.TrackSpeed.setAverage === "function") {
+			window.TrackSpeed.setAverage(data.Speed_Avg);
+		}
+		setSummaryRow("#track-enginehours", "Moottoritunnit", formatSummaryWithUnit(data.EngineHours, "h"));
+		$("#track-enginehours .track-summary-label").append($("<small></small>").addClass("track-engine-meter").text("mittari " + formatSummaryWithUnit(data.EngineHourMeter, "h")));
 		$("#track-enginehours").data("hour-meter", data.EngineHourMeter);
 		var stickyUrl = "https://www.rantojenmies.com/"+siteFolder+"/"+data.NameUrl;
 		var $stickyLink = $("<a></a>")
@@ -1134,12 +1156,20 @@
 
 	
 
+	function setMenuSummaryRow(selector, label, value) {
+		var $row = $(selector).empty().addClass('loki-summary-row');
+		$('<span>').addClass('loki-summary-label').text(label).appendTo($row);
+		var displayValue = value === null || typeof value === 'undefined' || value === '' ? '–' : String(value);
+		$('<strong>').addClass('loki-summary-value').text(displayValue).appendTo($row);
+		return $row;
+	}
+
 	/* SATAMAT: Päivitetään vasemman reunan valikon sisältö */
 	function updatePlaceInfo(data) {
 		
 		if (data.Group == 0) {
 
-			$('.desc, .visited, .visited-paths').show();
+			$('.places.desc, .places.visited, .places.visited-paths').show();
 			let desc = data.Description != '' ? data.Description : '(kohteen kuvaus puuttuu)';
 
 			$("#places-desc").css('display', 'block')
@@ -1147,21 +1177,40 @@
 			if(document.getElementById('places-desc-input') !== null) $("#places-desc-input").val(data.Description);
 			if(document.getElementById('places-name-input') !== null) $("#places-name-input").val(data.Name);
 			
-			$("#places-visited").css('display', 'block')
-			$("#places-visited").html("Ed. käynti: "+data.LastVisited);
+			setMenuSummaryRow("#places-visited", "Ed. käynti", data.LastVisited);
 			
-			$("#places-visited-paths").css('display', 'block')
-			var visitedList = data.Visited.split('|');
-			var visitedHtml = '';
-			$.each(visitedList, function(index, item) { 
-				visitedHtml += '<a onClick="activePath=\''+item+'\'; initLog();" href="#" style=\"font-size:60%;letter-spacing:normal;font-weight:normal;word-wrap:break-word;color:#dcdcdc\">'+item+'</a><br />';	
+			var $visitedHistory = $("#places-visited-paths").empty();
+			$('<div>').addClass('loki-section-title').text('AIEMMAT KÄYNNIT').appendTo($visitedHistory);
+			var $visitedList = $('<div>').addClass('loki-visited-list').appendTo($visitedHistory);
+			var visitedList = String(data.Visited || '').split('|').filter(function(item) {
+				return item !== '';
 			});
 
-			$("#places-visited-paths").html("Aiemmat käynnit:<br />"+visitedHtml);
+			if (visitedList.length === 0) {
+				$('<span>').addClass('loki-visited-empty').text('Ei aiempia käyntejä').appendTo($visitedList);
+			}
+
+			$.each(visitedList, function(index, item) {
+				var pathParts = item.split('/');
+				var hasDatePrefix = pathParts.length >= 4 && /^\d+$/.test(pathParts[0]) && /^\d+$/.test(pathParts[1]) && /^\d+$/.test(pathParts[2]);
+				var visitDate = hasDatePrefix ? pathParts[2] + '.' + pathParts[1] + '.' + pathParts[0] : '';
+				var routeName = hasDatePrefix ? pathParts.slice(3).join('/') : item;
+				var $link = $('<a>').addClass('loki-visited-path').attr('href', '#').appendTo($visitedList);
+
+				if (visitDate) {
+					$('<span>').addClass('loki-visited-date').text(visitDate).appendTo($link);
+				}
+				$('<span>').addClass('loki-visited-route').text(routeName).appendTo($link);
+				$link.on('click', function(event) {
+					event.preventDefault();
+					activePath = item;
+					initLog();
+				});
+			});
 			
 		}
 		else {
-			$('.desc, .visited, .visited-paths').hide();
+			$('.places.desc, .places.visited, .places.visited-paths').hide();
 		}
 	
 		$("#places-sticky-link").html("Pysyvä linkki: <a href=\"https://www.rantojenmies.com/"+siteFolder+"/satamat/"+data.NameUrl+"\" style=\"font-size:60%;letter-spacing:normal;font-weight:normal;word-wrap:break-word;color:#dcdcdc\" target=\"_blank\">https://www.rantojenmies.com/"+siteFolder+"/satamat/"+data.NameUrl+"</a>");
@@ -1181,21 +1230,21 @@
 
 		let unit = data.Type == 'Fuel' ? ' litraa' : ' kg';
 
-		$("#events-datetime").html("Ajankohta:<br />"+strDate+' klo '+strTime);		
+		setMenuSummaryRow("#events-datetime", "Ajankohta", strDate+' klo '+strTime);
 		$("#events-desc").text(data.Description || '');
 		$("li.events.desc").toggle(!!data.Description);
 		if (data.Amount === null || data.Amount === '') {
 			$("#events-amount").hide();
 		} else {
-			$("#events-amount").text("Määrä: "+data.Amount+unit).show();
+			setMenuSummaryRow("#events-amount", "Määrä", data.Amount+unit).show();
 		}
 		if (data.Price === null || data.Price === '') {
 			$("#events-price").hide();
 		} else {
-			$("#events-price").text("Hinta: "+data.Price+" €").show();
+			setMenuSummaryRow("#events-price", "Hinta", data.Price+" €").show();
 		}
 		if (data.Type == 'Fuel') {
-			$("#events-enginehours").text("Moottorin tunnit: "+data.EngineHourMeter);
+			setMenuSummaryRow("#events-enginehours", "Moottorin tunnit", data.EngineHourMeter);
 			$("#events-enginehours").show();
 		}
 		else {
@@ -1443,6 +1492,40 @@
 			}
 		);
 
+	});
+
+	$("#track-kml-regen-all").on("click", function() {
+		var button = this;
+		if (!confirm("Kaikkien reittien ja koontimatkojen KML-aineistot luodaan uudelleen. Toiminto voi kestää pitkään. Jatketaanko?")) return;
+		button.disabled = true;
+		Show('c-loading');
+
+		corsRequest(
+			apiUrl + '/path/generate-kml',
+			"POST",
+			headers,
+			'',
+			function() {
+				refreshApiData(
+					initLog,
+					function() {
+						button.disabled = false;
+						Hide('c-loading');
+						alert('Kaikkien reittien KML-aineistot päivitettiin.');
+					},
+					function() {
+						button.disabled = false;
+						Hide('c-loading');
+						alert('KML-aineistojen päivityksen jälkeinen tietojen haku epäonnistui.');
+					}
+				);
+			},
+			function(err) {
+				button.disabled = false;
+				Hide('c-loading');
+				alert(extractApiErrorMessage(err, 'Kaikkien reittien KML-aineistojen päivitys epäonnistui.'));
+			}
+		);
 	});
 
 	function saveTrackEditDraftChangesActive() {

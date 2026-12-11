@@ -34,6 +34,204 @@ function buildTileCacheUrl(layerSlug, z, col, row) {
   return `${TILE_PATH_BASE}${layerSlug}/${z}/${col}/${row}.png`;
 }
 
+function ensureTrackSpeedLayers() {
+  if (!map || trackSpeedLayer) return;
+  trackSpeedSource = new VectorSource();
+  trackSpeedLayer = new VectorLayer({
+    source: trackSpeedSource,
+    zIndex: 55,
+    visible: false,
+    style: feature => {
+      return new Style({
+        stroke: new Stroke({
+          color: feature.get('speedColor') || '#667085',
+          width: 6,
+          lineCap: 'round',
+          lineJoin: 'round'
+        })
+      });
+    }
+  });
+  trackHighlightSource = new VectorSource();
+  trackHighlightLayer = new VectorLayer({
+    source: trackHighlightSource,
+    zIndex: 90,
+    style: new Style({
+      image: new CircleStyle({
+        radius: 6,
+        fill: new Fill({color: '#EFC83D'}),
+        stroke: new Stroke({color: '#303336', width: 1})
+      })
+    })
+  });
+  map.addLayer(trackSpeedLayer);
+  map.addLayer(trackHighlightLayer);
+}
+
+function updateTrackPointHighlight(index) {
+  if (!trackHighlightSource) return;
+  trackHighlightSource.clear();
+  if (index === null || typeof index === 'undefined') return;
+  const point = trackSpeedPointByIndex[Number(index)];
+  if (!point) return;
+  trackHighlightSource.addFeature(new Feature({
+    geometry: new Point(point.mapCoordinate)
+  }));
+}
+
+function getTrackMapFitPadding(basePadding) {
+  const panel = document.getElementById('track-speed-panel');
+  const panelHeight = panel && panel.classList.contains('is-open') ? panel.getBoundingClientRect().height : 0;
+  return [basePadding, basePadding, Math.max(basePadding, Math.ceil(panelHeight) + 20), basePadding];
+}
+
+function fitTrackRange(startIndex, endIndex) {
+  if (!map || !trackSpeedPoints.length) return;
+  const start = Math.min(Number(startIndex), Number(endIndex));
+  const end = Math.max(Number(startIndex), Number(endIndex));
+  const points = trackSpeedPoints.filter(point => point.index >= start && point.index <= end);
+  if (!points.length) return;
+  const extent = [Infinity, Infinity, -Infinity, -Infinity];
+  points.forEach(point => {
+    extent[0] = Math.min(extent[0], point.mapCoordinate[0]);
+    extent[1] = Math.min(extent[1], point.mapCoordinate[1]);
+    extent[2] = Math.max(extent[2], point.mapCoordinate[0]);
+    extent[3] = Math.max(extent[3], point.mapCoordinate[1]);
+  });
+  if (extent[0] === extent[2] && extent[1] === extent[3]) {
+    map.getView().animate({center: points[0].mapCoordinate, zoom: Math.min(14, map.getView().getZoom() + 2), duration: 250});
+    return;
+  }
+  map.getView().fit(extent, {padding: getTrackMapFitPadding(50), duration: 250, maxZoom: 14});
+}
+
+function fitTrackToAll() {
+  if (!map || !activeTrackKmlSource) return;
+  const extent = activeTrackKmlSource.getExtent();
+  if (extent && extent.every(Number.isFinite)) {
+    map.getView().fit(extent, {padding: getTrackMapFitPadding(40), duration: 250, maxZoom: 13});
+  }
+}
+
+function setTrackSpeedData(points, segments, routeConnections) {
+  trackSpeedPoints = (points || []).map(point => {
+    const coordinate = fromLonLat([Number(point.lon), Number(point.lat)], PROJECTION_CODE);
+    return Object.assign({}, point, {mapCoordinate: coordinate});
+  });
+  trackSpeedPointByIndex = Object.create(null);
+  trackSpeedPoints.forEach(point => { trackSpeedPointByIndex[point.index] = point; });
+  trackSpeedSegments = segments || [];
+  ensureTrackSpeedLayers();
+  if (!trackSpeedSource) return;
+  trackSpeedSource.clear();
+  const tooltip = document.getElementById('track-map-tooltip');
+  if (tooltip) tooltip.hidden = true;
+  const features = [];
+  let segmentRun = [];
+  let segmentRunColor = null;
+  const flushSegmentRun = () => {
+    if (!segmentRun.length) return;
+    const pointIndices = [segmentRun[0].a.index];
+    segmentRun.forEach(segment => pointIndices.push(segment.b.index));
+    const coordinates = pointIndices.map(index => trackSpeedPointByIndex[index].mapCoordinate);
+    features.push(new Feature({
+      geometry: new LineString(coordinates),
+      pointIndices,
+      speedColor: segmentRunColor || '#667085'
+    }));
+    segmentRun = [];
+    segmentRunColor = null;
+  };
+  const mapSegments = [];
+  let connectionIndex = 0;
+  const connections = routeConnections || [];
+  trackSpeedSegments.forEach(segment => {
+    while (connectionIndex < connections.length && connections[connectionIndex].b._index <= segment.a._index) {
+      const connection = connections[connectionIndex++];
+      mapSegments.push({a: connection.a, b: connection.b, speedClass: null});
+    }
+    mapSegments.push(segment);
+  });
+  while (connectionIndex < connections.length) {
+    const connection = connections[connectionIndex++];
+    mapSegments.push({a: connection.a, b: connection.b, speedClass: null});
+  }
+  const firstKnown = mapSegments.find(segment => segment.speedClass);
+  const firstKnownColor = firstKnown ? firstKnown.speedClass.color : null;
+  let lastKnownColor = null;
+  mapSegments.forEach(segment => {
+    const fromPoint = trackSpeedPointByIndex[segment.a.index];
+    const toPoint = trackSpeedPointByIndex[segment.b.index];
+    if (!fromPoint || !toPoint) {
+      flushSegmentRun();
+      return;
+    }
+    // Missing speed data continues with the previous color
+    const color = segment.speedClass ? segment.speedClass.color : (lastKnownColor || firstKnownColor);
+    if (segment.speedClass) lastKnownColor = color;
+    const isContinuous = !segmentRun.length || segmentRun[segmentRun.length - 1].b.index === segment.a.index;
+    if (segmentRun.length && (color !== segmentRunColor || !isContinuous || segmentRun.length >= 128)) {
+      flushSegmentRun();
+    }
+    if (!segmentRun.length) segmentRunColor = color;
+    segmentRun.push(segment);
+  });
+  flushSegmentRun();
+  if (features.length) trackSpeedSource.addFeatures(features);
+  trackSpeedLayer.setVisible(trackSpeedModeEnabled && features.length > 0);
+  updateTrackPointHighlight(null);
+}
+
+function setupTrackSpeedPointerHandler() {
+  if (!map) return;
+  const selectTrackPoint = event => {
+    if (!trackSpeedModeEnabled || !trackSpeedSource) return false;
+    let selectedFeature = null;
+    map.forEachFeatureAtPixel(event.pixel, (feature, hitLayer) => {
+      if (hitLayer !== trackSpeedLayer) return false;
+      selectedFeature = feature;
+      return true;
+    }, {hitTolerance: 6});
+    const tooltip = document.getElementById('track-map-tooltip');
+    if (!selectedFeature) {
+      if (tooltip) tooltip.hidden = true;
+      return false;
+    }
+    const coordinate = selectedFeature.getGeometry().getClosestPoint(event.coordinate);
+    const pointIndices = selectedFeature.get('pointIndices') || [];
+    let selectedIndex = null;
+    let closestDistance = Infinity;
+    pointIndices.forEach(index => {
+      const point = trackSpeedPointByIndex[index];
+      if (!point) return;
+      const distance = Math.hypot(coordinate[0] - point.mapCoordinate[0], coordinate[1] - point.mapCoordinate[1]);
+      if (distance < closestDistance) {
+        closestDistance = distance;
+        selectedIndex = index;
+      }
+    });
+    if (selectedIndex === null) return false;
+    if (typeof window.onTrackPointSelected === 'function') window.onTrackPointSelected(selectedIndex, 'map');
+    updateTrackPointHighlight(selectedIndex);
+    if (tooltip) {
+      const selectedPoint = trackSpeedPointByIndex[selectedIndex];
+      tooltip.textContent = `${selectedPoint.smoothedSpeed === null ? 'SOG ei saatavilla' : `${selectedPoint.smoothedSpeed.toFixed(1)} kn`} · ${selectedPoint.timestamp}`;
+      tooltip.style.left = `${event.pixel[0] + 14}px`;
+      tooltip.style.top = `${event.pixel[1] + 14}px`;
+      tooltip.hidden = false;
+    }
+    return true;
+  };
+  map.on('pointermove', event => {
+    if (event.dragging) return;
+    selectTrackPoint(event);
+  });
+  map.on('singleclick', event => {
+    if (eventLocationPickHandler || trackEditModeEnabled) return;
+    selectTrackPoint(event);
+  });
+}
+
 function setImageSrcWithFallback(image, src) {
   if (!image) {
     return;
@@ -273,6 +471,16 @@ let trackEditPointModifyInteraction = null;
 let trackEditLineSource = null;
 let trackEditLineLayer = null;
 let eventLocationPickHandler = null;
+let trackSpeedSource = null;
+let trackSpeedLayer = null;
+let trackHighlightSource = null;
+let trackHighlightLayer = null;
+let trackSpeedPoints = [];
+let trackSpeedSegments = [];
+let trackSpeedPointByIndex = Object.create(null);
+let trackSpeedModeEnabled = false;
+let activeTrackKmlSource = null;
+let activeKmlRequestController = null;
 
 function getTrackEditPointsFromSource() {
   if (!trackEditPointSource) return [];
@@ -1110,6 +1318,28 @@ function setupLegacyNavionicsBridge() {
     hideBalloons() {
       hideLegacyPopup();
     },
+    updateSize() {
+      if (map) map.updateSize();
+    },
+    setTrackSpeedData,
+    setTrackSpeedMode(enabled) {
+      trackSpeedModeEnabled = Boolean(enabled);
+      if (trackSpeedLayer) {
+        trackSpeedLayer.setVisible(trackSpeedModeEnabled && trackSpeedSegments.length > 0);
+        trackSpeedLayer.changed();
+      }
+      if (activeTrackKmlSource) activeTrackKmlSource.changed();
+      if (!trackSpeedModeEnabled) {
+        updateTrackPointHighlight(null);
+        const tooltip = document.getElementById('track-map-tooltip');
+        if (tooltip) tooltip.hidden = true;
+      }
+    },
+    highlightTrackPoint(index) {
+      updateTrackPointHighlight(index);
+    },
+    fitTrackRange,
+    fitTrackToAll,
     removeLayer(handle) {
       if (!map || !handle || !handle.layer) return;
       map.removeLayer(handle.layer);
@@ -1189,11 +1419,18 @@ function setupLegacyNavionicsBridge() {
     },
     loadKml(kmlUrl, fitPath) {
       if (!map) return null;
+      const isTrackKml = /\/cache\/kml\//.test(String(kmlUrl));
+      if (activeKmlRequestController) activeKmlRequestController.abort();
+      activeKmlRequestController = new AbortController();
+      const requestController = activeKmlRequestController;
+      if (typeof window.onTrackKmlLoaded === 'function') window.onTrackKmlLoaded([]);
+      else setTrackSpeedData([], []);
 
       const kmlFormat = new KML({extractStyles: true, showPointNames: false});
       const source = new VectorSource({
         crossOrigin: 'anonymous'
       });
+      activeTrackKmlSource = source;
       const layer = new VectorLayer({
         source,
         zIndex: 60
@@ -1201,7 +1438,7 @@ function setupLegacyNavionicsBridge() {
 
       map.addLayer(layer);
 
-      fetch(kmlUrl, {cache: 'no-store'})
+      fetch(kmlUrl, {cache: 'no-store', signal: requestController.signal})
         .then(response => {
           if (!response.ok) {
             throw new Error(`KML fetch failed: HTTP ${response.status}`);
@@ -1209,20 +1446,80 @@ function setupLegacyNavionicsBridge() {
           return response.text();
         })
         .then(kmlText => {
+          if (requestController !== activeKmlRequestController) return;
           const normalizedKml = normalizeEndpointScaleInKml(kmlText);
           const features = kmlFormat.readFeatures(normalizedKml, {
             featureProjection: PROJECTION_CODE
           });
           source.clear();
           source.addFeatures(features);
+          const trackPoints = [];
+          features.forEach(feature => {
+            const geometry = feature.getGeometry();
+            const encodedData = feature.get('trackPointData');
+            if (!geometry) return;
+            const geometryType = geometry.getType();
+            const isRouteLine = geometryType === 'LineString' || geometryType === 'MultiLineString' || geometryType === 'GeometryCollection';
+            const originalStyleFunction = feature.getStyleFunction();
+            const originalStyle = feature.getStyle();
+            if (isRouteLine && (originalStyleFunction || originalStyle)) {
+              const widenedStyles = new WeakMap();
+              const widenStyle = style => {
+                if (!style || typeof style.getStroke !== 'function') return style;
+                if (widenedStyles.has(style)) return widenedStyles.get(style);
+                const stroke = style.getStroke();
+                if (!stroke) return style;
+                const widenedStyle = style.clone();
+                const widenedStroke = widenedStyle.getStroke();
+                widenedStroke.setWidth(6);
+                widenedStyles.set(style, widenedStyle);
+                return widenedStyle;
+              };
+              feature.setStyle((...args) => {
+                if (typeof encodedData === 'string' && trackSpeedModeEnabled) return null;
+                const styles = originalStyleFunction ? originalStyleFunction(...args) : originalStyle;
+                return Array.isArray(styles) ? styles.map(widenStyle) : widenStyle(styles);
+              });
+            }
+            let coordinateSets = [];
+            if (geometry.getType() === 'LineString') {
+              coordinateSets = [geometry.getCoordinates()];
+            } else if (geometry.getType() === 'MultiLineString') {
+              coordinateSets = geometry.getCoordinates();
+            } else if (geometry.getType() === 'GeometryCollection') {
+              coordinateSets = geometry.getGeometries()
+                .filter(item => item.getType() === 'LineString')
+                .map(item => item.getCoordinates());
+            }
+            if (typeof encodedData === 'string' && coordinateSets.length) {
+              const lonLatCoordinates = coordinateSets.flatMap(coordinates =>
+                coordinates.map(coordinate => toLonLat(coordinate, PROJECTION_CODE))
+              );
+              const decoded = window.TrackSpeed && window.TrackSpeed.decodeKmlTrackData(encodedData, lonLatCoordinates);
+              if (decoded) trackPoints.push(...decoded);
+            }
+            if (coordinateSets.length > 1) {
+              // Decode against the original legs before visually joining their gaps.
+              feature.setGeometry(new LineString(coordinateSets.flat()));
+            }
+          });
+          if (typeof window.onTrackKmlLoaded === 'function') window.onTrackKmlLoaded(trackPoints);
+          if (isTrackKml && window.TrackSpeed && window.TrackSpeed.setAvailability) {
+            window.TrackSpeed.setAvailability(trackPoints.length > 0);
+          }
 
           if (fitPath !== true) return;
           const extent = source.getExtent();
           if (!extent || !isFinite(extent[0]) || !isFinite(extent[1]) || !isFinite(extent[2]) || !isFinite(extent[3])) return;
-          map.getView().fit(extent, {padding: [40, 40, 40, 40], duration: 250, maxZoom: 13});
+          map.getView().fit(extent, {padding: getTrackMapFitPadding(40), duration: 250, maxZoom: 13});
         })
-        .catch(() => {
-          // Keep UI resilient on temporary KML fetch issues.
+        .catch(error => {
+          if (requestController.signal.aborted || requestController !== activeKmlRequestController) return;
+          console.error('Unable to load KML route data.', error);
+          if (typeof window.onTrackKmlLoaded === 'function') window.onTrackKmlLoaded([]);
+          if (isTrackKml && window.TrackSpeed && window.TrackSpeed.setAvailability) {
+            window.TrackSpeed.setAvailability(false);
+          }
         });
 
       return {layer, j: {visible: true}};
@@ -1734,6 +2031,8 @@ function createMap(centerLonLat, zoom) {
       maxZoom: 15
     })
   });
+  setupTrackSpeedPointerHandler();
+  ensureTrackSpeedLayers();
   map.getViewport().style.backgroundColor = '#ffffff';
   map.getViewport().style.cursor = eventLocationPickHandler || trackEditModeEnabled ? 'crosshair' : '';
 

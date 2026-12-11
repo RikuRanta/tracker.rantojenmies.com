@@ -82,21 +82,23 @@ $input_track_enginehours = '';
 $button_group_kml = '';
 $button_track_editmode = '';
 $buttons_track_edit_savecancel = '';
+$button_kml_regen_all = '';
 $button_group_create = '';
 $button_event_create = '';
 $tracker_api_PostUrl = $tracker_apiUrl.'/init';
 
 if ($kirjautunut) {
 	
-	$input_places_desc = '<img id="places-desc-edit" style="float:right; margin:5px;width:30px;height:30px;" src="'.$site_baseUrl.'/img/edit-white.png" /><input type="text" class="c-menu--input" style="display:none;" id="places-desc-input" value="" placeholder="Kohteen kuvaus" /><img id="places-desc-cancel" style="display:none;float:right; margin:10px 5px 10px 0;width:30px;height:30px;" src="'.$site_baseUrl.'/img/cancel-white.png" /><img id="places-desc-save" style="display:none;float:right;margin:10px 5px 10px 0;width:30px;height:30px;" src="'.$site_baseUrl.'/img/save-white.png" />';
+	$input_places_desc = '<button id="places-desc-edit" class="loki-btn loki-inline-edit-trigger" type="button">Muokkaa kuvausta</button><textarea id="places-desc-input" class="loki-field-input" style="display:none;" placeholder="Kohteen kuvaus" aria-label="Kohteen kuvaus"></textarea><button id="places-desc-cancel" class="loki-btn loki-inline-edit-action loki-btn--danger" style="display:none;" type="button">Peruuta</button><button id="places-desc-save" class="loki-btn loki-inline-edit-action loki-btn--primary" style="display:none;" type="button">Tallenna</button>';
 
-	$input_places_name = '<img id="places-name-edit" style="display:none;float:right; margin:12px;width:30px;height:30px;" src="'.$site_baseUrl.'/img/edit-white.png" /><input type="text" class="c-menu--input" style="display:none;" id="places-name-input" value="" /><img id="places-name-cancel" style="display:none;float:right; margin:10px 5px 10px 0;width:30px;height:30px;" src="'.$site_baseUrl.'/img/cancel-white.png" /><img id="places-name-save" style="display:none;float:right;margin:10px 5px 10px 0;width:30px;height:30px;" src="'.$site_baseUrl.'/img/save-white.png" />';
+	$input_places_name = '<button id="places-name-edit" class="loki-btn loki-inline-edit-trigger" style="display:none;" type="button">Muokkaa nimeä</button><input type="text" class="loki-field-input" style="display:none;" id="places-name-input" value="" placeholder="Kohteen nimi" aria-label="Kohteen nimi" /><button id="places-name-cancel" class="loki-btn loki-inline-edit-action loki-btn--danger" style="display:none;" type="button">Peruuta</button><button id="places-name-save" class="loki-btn loki-inline-edit-action loki-btn--primary" style="display:none;" type="button">Tallenna</button>';
 
 	$button_places_kml = '<button id="places-summarykml-regen" class="loki-btn">Generoi kaikki satamat uudelleen</button>';
 
-	$input_track_enginehours = '<img id="track-enginehours-edit" style="float:right; margin:10px;width:30px;height:30px;" src="'.$site_baseUrl.'/img/edit-white.png" /><input type="text" inputmode="decimal" class="c-menu--input" style="display:none;" id="track-enginehours-input" value="" placeholder="K&auml;ytt&ouml;tuntimittarin lukema" /><img id="track-enginehours-cancel" style="display:none;float:right; margin:10px 5px 10px 0;width:30px;height:30px;" src="'.$site_baseUrl.'/img/cancel-white.png" /><img id="track-enginehours-save" style="display:none;float:right;margin:10px 5px 10px 0;width:30px;height:30px;" src="'.$site_baseUrl.'/img/save-white.png" />';
+	$input_track_enginehours = '<button id="track-enginehours-edit" class="loki-btn loki-inline-edit-trigger" type="button">Muokkaa</button><input type="text" inputmode="decimal" class="loki-field-input" style="display:none;" id="track-enginehours-input" value="" placeholder="K&auml;ytt&ouml;tuntimittarin lukema" aria-label="Käyttötuntimittarin lukema" /><button id="track-enginehours-cancel" class="loki-btn loki-inline-edit-action loki-btn--danger" style="display:none;" type="button">Peruuta</button><button id="track-enginehours-save" class="loki-btn loki-inline-edit-action loki-btn--primary" style="display:none;" type="button">Tallenna</button>';
 
 	$button_group_kml = '<button id="track-groupkml-regen" class="loki-btn">Generoi reitti uudelleen</button>';
+	$button_kml_regen_all = '<button id="track-kml-regen-all" class="loki-btn" type="button">Päivitä kaikkien matkojen KML</button>';
 	$button_track_editmode = '<button id="track-editmode-toggle" class="loki-btn">Aloita muokkaus</button>';
 	$buttons_track_edit_savecancel = '<button id="track-edit-save" class="loki-btn loki-btn--primary" style="display:none;">Tallenna muutokset</button><button id="track-edit-cancel" class="loki-btn loki-btn--danger" style="display:none;">Peruuta muutokset</button>';
 
@@ -111,8 +113,8 @@ if ($kirjautunut) {
 		<select id="track-group-end"></select>
 		<p class="track-group-create-help">Kaikki näkyvät matkat tältä aikaväliltä sisällytetään.</p>
 		<div class="track-group-create-actions">
-			<button id="track-group-create-submit" class="c-menu--input" type="button">Luo</button>
-			<button id="track-group-create-cancel" class="c-menu--input" type="button">Peruuta</button>
+			<button id="track-group-create-submit" class="loki-btn loki-btn--primary" type="button">Luo</button>
+			<button id="track-group-create-cancel" class="loki-btn loki-btn--danger" type="button">Peruuta</button>
 		</div>
 	</div>';
 
@@ -141,11 +143,11 @@ if ($kirjautunut) {
 			<input id="event-create-enginehours" type="text" inputmode="decimal" />
 		</div>
 		<p id="event-create-location-status" class="track-group-create-help">Tapahtuman sijaintia ei ole vielä valittu.</p>
-		<button id="event-create-location" class="c-menu--input" type="button">Valitse sijainti kartalta</button>
+		<button id="event-create-location" class="loki-btn" type="button">Valitse sijainti kartalta</button>
 		<div id="event-create-error" class="event-create-error" role="alert" style="display:none;"></div>
 		<div class="track-group-create-actions">
-			<button id="event-create-submit" class="c-menu--input" type="button">Tallenna</button>
-			<button id="event-create-cancel" class="c-menu--input" type="button">Peruuta</button>
+			<button id="event-create-submit" class="loki-btn loki-btn--primary" type="button">Tallenna</button>
+			<button id="event-create-cancel" class="loki-btn loki-btn--danger" type="button">Peruuta</button>
 		</div>
 	</div></li>';
 
@@ -191,6 +193,38 @@ $output .= '<meta http-equiv="Content-Type" content="text/html; charset=utf-8" /
 
 <div id="o-wrapper" class="o-wrapper">
    <div id="map"></div>
+   <button id="c-button--slide-left" class="c-button c-menu--open" type="button" aria-label="Sulje sivupalkki" aria-expanded="true"></button>
+   <div class="track-map-controls" role="group" aria-label="Reitin esitystapa">
+     <button id="track-route-normal" type="button" aria-pressed="true">Reittiviiva</button>
+     <button id="track-route-speed" type="button" aria-pressed="false" aria-disabled="true" disabled>Nopeusvärit</button>
+   </div>
+   <div id="track-speed-legend" class="track-speed-legend" aria-label="Nopeusluokkien selite" hidden>
+     <span><i style="--speed-color:#080808"></i>0–3 kn</span>
+     <span><i style="--speed-color:#1428D4"></i>3–4 kn</span>
+     <span><i style="--speed-color:#0066FF"></i>4–5 kn</span>
+     <span><i style="--speed-color:#00BFFF"></i>5–6 kn</span>
+     <span><i style="--speed-color:#FF00FF"></i>6–7 kn</span>
+     <span><i style="--speed-color:#FF0055"></i>7+ kn</span>
+     <span><i class="unknown"></i>Ei nopeustietoa</span>
+   </div>
+   <div id="track-map-tooltip" role="status" hidden></div>
+   <section id="track-speed-panel" class="track-speed-panel" aria-label="Nopeusprofiili">
+     <div class="track-speed-panel-head">
+       <button id="track-speed-panel-toggle" type="button" aria-expanded="false" aria-controls="track-speed-chart">Nopeusprofiili</button>
+       <span id="track-speed-average"></span>
+       <div class="track-speed-axis" role="group" aria-label="Kuvaajan vaaka-akseli">
+         <button type="button" data-speed-axis="time" aria-pressed="true">Aika</button>
+         <button type="button" data-speed-axis="distance" aria-pressed="false">Matka</button>
+       </div>
+       <div class="track-speed-zoom-actions">
+         <button id="track-speed-zoom-selection" type="button" disabled>Zoomaa valintaan</button>
+         <button id="track-speed-zoom-reset" type="button">Koko matka</button>
+         <button id="track-speed-clear-selection" type="button">Tyhjennä piste</button>
+       </div>
+       <span id="track-speed-selection" aria-live="polite"></span>
+     </div>
+     <canvas id="track-speed-chart" role="img" aria-label="Tasoitetun SOG-nopeuden kuvaaja, yksikkö solmua, aika- tai matka-akselilla"></canvas>
+   </section>
 </div>
 
 <nav id="c-menu--slide-bottom" class="c-menu c-menu--slide-bottom right">
@@ -199,35 +233,54 @@ $output .= '<meta http-equiv="Content-Type" content="text/html; charset=utf-8" /
 </nav>
 
 <!-- Menu alkaa -->
-<div id="c-button--slide-left" class="c-button c-menu--open"></div>
 <nav id="c-menu--slide-left" class="c-menu c-menu--slide-left">
-  <button class="c-menu__close"><span id="menu-header">Loki</span> <span class="right">X</span></button>
+  <div class="loki-sidebar-header">
+    <a class="loki-brand" href="https://www.rantojenmies.com/" aria-label="Rantojenmies-blogi">
+      <span class="loki-brand-mark" aria-hidden="true"></span>
+      <span><small>RANTOJENMIES</small><strong>Matkaloki</strong></span>
+    </a>
+    <button class="c-menu__close" type="button" aria-label="Sulje sivupalkki"><span aria-hidden="true">×</span></button>
+  </div>
   <ul class="c-menu__items">
   
 	<!-- Loki (reitit) -->
-	<li class="c-menu__item track"><a id="track-tracks" class="c-menu__link"><select id="path" class="loki-select"></select></a></li>	
+	<li class="c-menu__item track"><span class="loki-section-title">VALITTU MATKA</span><a id="track-tracks" class="c-menu__link"><select id="path" class="loki-select" aria-label="Valitse matka"></select></a></li>
 	<li class="c-menu__item track"><a id="track-date" class="c-menu__link"></a></li>
 	<li class="c-menu__item track"><a id="track-time" class="c-menu__link"></a></li>
 	<li class="c-menu__item track"><a id="track-duration" class="c-menu__link"></a></li>
 	<li class="c-menu__item track"><a id="track-distance" class="c-menu__link"></a></li>
 	<li class="c-menu__item track"><a id="track-speed" class="c-menu__link"></a></li>
-	<li class="c-menu__item track">'.$input_track_enginehours.'<a id="track-enginehours" class="c-menu__link"></a></li>
+	<li class="c-menu__item track"><a id="track-max-speed" class="c-menu__link"><span class="track-summary-label">Huippunopeus</span><strong id="track-max-speed-value" class="track-summary-value">–</strong></a></li>
+	<li class="c-menu__item track engine-hours-item"><a id="track-enginehours" class="c-menu__link"></a>'.$input_track_enginehours.'</li>
+	<li class="c-menu__item track speed-distribution-item">
+		<button class="loki-section-title speed-distribution-toggle" type="button" aria-expanded="true">NOPEUSJAKAUMA</button>
+		<div class="speed-distribution-note">Prosentit koskevat tunnettuja nopeusvälejä</div>
+		<div id="track-speed-distribution"></div>
+	</li>
 	<li class="c-menu__item track">'.$button_track_editmode.'</li>
 	<li class="c-menu__item track">'.$buttons_track_edit_savecancel.'</li>
 	<li class="c-menu__item track">'.$button_group_kml.'</li>
+	<li class="c-menu__item track">'.$button_kml_regen_all.'</li>
 	<li class="c-menu__item track">'.$button_group_create.'</li>
 	<!-- <li class="c-menu__item track"><a id="track-sticky-link" class="c-menu__link"></a></li> -->
 
 	<!-- Satamat -->
-	<li class="c-menu__item places">'.$input_places_name.'<a id="places-places" class="c-menu__link"><select id="place" class="loki-select"></select></a></li>	
+	<li class="c-menu__item places place-selector">
+		<div class="loki-section-title">VALITTU KOHDE</div>
+		'.$input_places_name.'
+		<a id="places-places" class="c-menu__link"><select id="place" class="loki-select" aria-label="Valitse kohde"></select></a>
+	</li>
 	<li class="c-menu__item places">'.$button_places_kml.'</li>
-	<li class="c-menu__item places desc" style="display:none;">'.$input_places_desc.'<a id="places-desc" class="c-menu__link"></a></li>
+	<li class="c-menu__item places desc" style="display:none;"><a id="places-desc" class="c-menu__link"></a>'.$input_places_desc.'</li>
 	<li class="c-menu__item places visited" style="display:none;"><a id="places-visited" class="c-menu__link"></a></li>
-	<li class="c-menu__item places visited-paths" style="display:none;"><a id="places-visited-paths" class="c-menu__link"></a></li>
+	<li class="c-menu__item places visited-paths" style="display:none;"><div id="places-visited-paths" class="loki-visited-history" aria-label="Aiemmat käynnit"></div></li>
 	<!-- <li class="c-menu__item places"><a id="places-sticky-link" class="c-menu__link"></a></li> -->
 
 	<!-- Tapahtumat -->
-	<li class="c-menu__item events"><a id="events-events" class="c-menu__link"><select id="events" class="loki-select"></select></a></li>	
+	<li class="c-menu__item events event-selector">
+		<div class="loki-section-title">VALITTU TAPAHTUMA</div>
+		<a id="events-events" class="c-menu__link"><select id="events" class="loki-select" aria-label="Valitse tapahtuma"></select></a>
+	</li>
 	<li class="c-menu__item events datetime" style="display:none;"><a id="events-datetime" class="c-menu__link"></a></li>
 	<li class="c-menu__item events desc" style="display:none;"><a id="events-desc" class="c-menu__link"></a></li>
 	<li class="c-menu__item events amount" style="display:none;"><a id="events-amount" class="c-menu__link"></a></li>
@@ -238,14 +291,12 @@ $output .= '<meta http-equiv="Content-Type" content="text/html; charset=utf-8" /
 
 	<!-- Toiminnot -->
 	<li class="c-menu__item actions-menu">
-		<a id="actions-menu" class="c-menu__link">
-			<div class="icons rantojenmies" id="rantojenmies" title="Takaisin blogiin"></div>
-			<div class="icons track" id="track" title="Loki" data-callback="initLog"></div>
-			<div class="icons places" id="places" title="Satamat" data-callback="initPlaces"></div>
-			<div class="icons events" id="events" title="Tapahtumat" data-callback="initEvents"></div>
-			<div class="icons user" id="user" title="Kirjaudu"></div>
-			<div class="icons live-passive" id="live" title="Sijainti" data-disabled="true"></div>
-		</a>
+		<div id="actions-menu" class="c-menu__link">
+			<div class="icons track" id="track" title="Reitit" aria-label="Avaa reitit" role="button" tabindex="0" data-callback="initLog"></div>
+			<div class="icons places" id="places" title="Kohteet" aria-label="Avaa kohteet" role="button" tabindex="0" data-callback="initPlaces"></div>
+			<div class="icons events" id="events" title="Tapahtumat" aria-label="Avaa tapahtumat" role="button" tabindex="0" data-callback="initEvents"></div>
+			<div class="icons live-passive" id="live" title="Live" aria-label="Live-sijainti" role="button" tabindex="0" aria-disabled="true" data-disabled="true"></div>
+		</div>
 	</li>
   </ul>
 </nav>
@@ -271,6 +322,7 @@ $output .= '<meta http-equiv="Content-Type" content="text/html; charset=utf-8" /
 </script>
 <script type="text/javascript" src="'.$site_baseUrl.'/js/initMenu.js"></script>
 <script type="text/javascript" src="'.$site_baseUrl.'/js/initMap.js"></script>
+<script type="text/javascript" src="'.$site_baseUrl.'/js/trackSpeed.js"></script>
 <script type="text/javascript" src="'.$site_baseUrl.'/js/stats.js"></script>
 <script type="text/javascript" src="'.$site_baseUrl.'/merikortti/masks-data.js"></script>
 <script type="text/javascript">

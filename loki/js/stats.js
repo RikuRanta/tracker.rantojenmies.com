@@ -9,7 +9,7 @@ var FuelStats = (function() {
 	var WARM_TEMP = 14;
 	var MAX_SCATTER_DAYS = 30;
 	var CRUISE_GAP_DAYS = 4;
-	var YEAR_COLORS = ["#94a3b8", "#64748b", "#a78bfa", "#38bdf8", "#34d399", "#fbbf24", "#fb923c", "#f87171", "#e879f9", "#0d5aa7"];
+	var YEAR_COLORS = ["#6B7078", "#8A9099", "#1428D4", "#2F4BFF", "#0066FF", "#00BFFF", "#B478FF", "#FF00FF", "#FF0055", "#EFC83D"];
 	var charts = [];
 
 	function num(v) {
@@ -325,15 +325,20 @@ var FuelStats = (function() {
 		document.getElementById("stats-body").innerHTML = html;
 		destroyCharts();
 
-		var grid = "rgba(15,23,42,0.08)";
+		var grid = "rgba(255,255,255,0.08)";
+		Chart.defaults.color = "#A6A9AD";
+		Chart.defaults.borderColor = "#383B3F";
+		Chart.defaults.plugins.tooltip.backgroundColor = "#1B1D1F";
+		Chart.defaults.plugins.tooltip.borderColor = "#383B3F";
+		Chart.defaults.plugins.tooltip.borderWidth = 1;
 		Chart.defaults.font.family = "'Lato', system-ui, sans-serif";
 
 		addChart("stats-c-year", {
 			data: {
 				labels: yearNums,
 				datasets: [
-					{ type: "bar", label: "Litrat", data: r.years.map(function(y) { return Math.round(y.litres); }), 					backgroundColor: "#38bdf8", yAxisID: "y", order: 2 },
-										{ type: "line", label: "l/h", data: r.years.map(function(y) { return y.lph === null ? null : Math.round(y.lph * 100) / 100; }), borderColor: "#0d5aa7", backgroundColor: "#0d5aa7", yAxisID: "y2", tension: 0.25, order: 1 }
+					{ type: "bar", label: "Litrat", data: r.years.map(function(y) { return Math.round(y.litres); }), 					backgroundColor: "#00BFFF", yAxisID: "y", order: 2 },
+										{ type: "line", label: "l/h", data: r.years.map(function(y) { return y.lph === null ? null : Math.round(y.lph * 100) / 100; }), borderColor: "#EFC83D", backgroundColor: "#EFC83D", yAxisID: "y2", tension: 0.25, order: 1 }
 				]
 			},
 			options: { maintainAspectRatio: false, scales: { y: { title: { display: true, text: "litraa" }, grid: { color: grid } }, y2: { position: "right", title: { display: true, text: "l/h" }, grid: { drawOnChartArea: false } } } }
@@ -344,16 +349,16 @@ var FuelStats = (function() {
 			data: {
 				labels: yearNums,
 				datasets: [
-					{ label: "Moottori", data: r.years.map(function(y) { return Math.round(y.engineL); }), backgroundColor: "#0d5aa7" },
-					{ label: "Lämmitin", data: r.years.map(function(y) { return Math.round(y.heaterL); }), backgroundColor: "#fb923c" }
+					{ label: "Moottori", data: r.years.map(function(y) { return Math.round(y.engineL); }), backgroundColor: "#0066FF" },
+					{ label: "Lämmitin", data: r.years.map(function(y) { return Math.round(y.heaterL); }), backgroundColor: "#FF0055" }
 				]
 			},
 			options: { maintainAspectRatio: false, scales: { x: { stacked: true }, y: { stacked: true, grid: { color: grid } } } }
 		});
 
-		var lphDatasets = [{ type: "line", label: "l/h", data: r.intervals.map(function(iv) { return Math.round(iv.lph * 100) / 100; }), borderColor: "#0d5aa7", backgroundColor: "#0d5aa7", pointRadius: 3, tension: 0.15 }];
+		var lphDatasets = [{ type: "line", label: "l/h", data: r.intervals.map(function(iv) { return Math.round(iv.lph * 100) / 100; }), borderColor: "#EFC83D", backgroundColor: "#EFC83D", pointRadius: 3, tension: 0.15 }];
 		if (r.baseline !== null) {
-			lphDatasets.push({ type: "line", label: "Perustaso", data: r.intervals.map(function() { return Math.round(r.baseline * 100) / 100; }), borderColor: "#fb923c", borderDash: [6, 4], pointRadius: 0 });
+			lphDatasets.push({ type: "line", label: "Perustaso", data: r.intervals.map(function() { return Math.round(r.baseline * 100) / 100; }), borderColor: "#FF0055", borderDash: [6, 4], pointRadius: 0 });
 		}
 		addChart("stats-c-lph", {
 			data: { labels: r.intervals.map(function(iv) { return iv.toKey; }), datasets: lphDatasets },
@@ -375,7 +380,7 @@ var FuelStats = (function() {
 			type: "bar",
 			data: {
 				labels: r.seasons.map(function(s) { return s.year; }),
-				datasets: [{ label: "Kausi", data: r.seasons.map(function(s) { return [s.startDoy, s.endDoy]; }), backgroundColor: "#34d399" }]
+				datasets: [{ label: "Kausi", data: r.seasons.map(function(s) { return [s.startDoy, s.endDoy]; }), backgroundColor: "#00BFFF" }]
 			},
 			options: {
 				maintainAspectRatio: false, indexAxis: "y",
@@ -388,7 +393,7 @@ var FuelStats = (function() {
 			type: "bar",
 			data: {
 				labels: r.seasons.map(function(s) { return s.year; }),
-				datasets: [{ label: "Yöt", data: r.seasons.map(function(s) { return s.nights; }), backgroundColor: "#a78bfa" }]
+				datasets: [{ label: "Yöt", data: r.seasons.map(function(s) { return s.nights; }), backgroundColor: "#0066FF" }]
 			},
 			options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, grid: { color: grid } } } }
 		});
@@ -397,8 +402,8 @@ var FuelStats = (function() {
 			data: {
 				labels: yearNums,
 				datasets: [
-					{ type: "bar", label: "€/h", data: r.years.map(function(y) { return y.eurPerHour === null ? null : Math.round(y.eurPerHour * 10) / 10; }), 					backgroundColor: "#fbbf24", yAxisID: "y", order: 2 },
-										{ type: "line", label: "€/l", data: r.years.map(function(y) { return y.litres > 0 && y.eur > 0 ? Math.round(y.eur / y.litres * 100) / 100 : null; }), borderColor: "#9f1239", backgroundColor: "#9f1239", yAxisID: "y2", order: 1 }
+					{ type: "bar", label: "€/h", data: r.years.map(function(y) { return y.eurPerHour === null ? null : Math.round(y.eurPerHour * 10) / 10; }), 					backgroundColor: "#EFC83D", yAxisID: "y", order: 2 },
+										{ type: "line", label: "€/l", data: r.years.map(function(y) { return y.litres > 0 && y.eur > 0 ? Math.round(y.eur / y.litres * 100) / 100 : null; }), borderColor: "#FF0055", backgroundColor: "#FF0055", yAxisID: "y2", order: 1 }
 				]
 			},
 			options: { maintainAspectRatio: false, scales: { y: { title: { display: true, text: "€/h" }, grid: { color: grid } }, y2: { position: "right", title: { display: true, text: "€/l" }, grid: { drawOnChartArea: false } } } }
@@ -406,7 +411,7 @@ var FuelStats = (function() {
 
 		addChart("stats-c-price", {
 			type: "line",
-			data: { labels: r.prices.map(function(p) { return p.x; }), datasets: [{ label: "€/l", data: r.prices.map(function(p) { return p.y; }), borderColor: "#9f1239", backgroundColor: "#9f1239", pointRadius: 3, tension: 0.15 }] },
+			data: { labels: r.prices.map(function(p) { return p.x; }), datasets: [{ label: "€/l", data: r.prices.map(function(p) { return p.y; }), borderColor: "#FF0055", backgroundColor: "#FF0055", pointRadius: 3, tension: 0.15 }] },
 			options: { maintainAspectRatio: false, scales: { x: { ticks: { maxTicksLimit: 8 } }, y: { grid: { color: grid } } }, plugins: { legend: { display: false } } }
 		});
 
@@ -419,7 +424,7 @@ var FuelStats = (function() {
 			if (r.scatterFit && r.scatter.length) {
 				var xs = r.scatter.map(function(s) { return s.x; });
 				var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs);
-				tempSets.push({ type: "line", label: "Trendi", data: [{ x: x0, y: r.scatterFit.slope * x0 + r.scatterFit.intercept }, { x: x1, y: r.scatterFit.slope * x1 + r.scatterFit.intercept }], borderColor: "#0f172a", borderDash: [6, 4], pointRadius: 0 });
+				tempSets.push({ type: "line", label: "Trendi", data: [{ x: x0, y: r.scatterFit.slope * x0 + r.scatterFit.intercept }, { x: x1, y: r.scatterFit.slope * x1 + r.scatterFit.intercept }], borderColor: "#F1F1F1", borderDash: [6, 4], pointRadius: 0 });
 			}
 			addChart("stats-c-temp", {
 				data: { datasets: tempSets },
