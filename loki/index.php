@@ -212,10 +212,6 @@ $output .= '<meta http-equiv="Content-Type" content="text/html; charset=utf-8" /
      <div class="track-speed-panel-head">
        <button id="track-speed-panel-toggle" type="button" aria-expanded="false" aria-controls="track-speed-chart">Nopeusprofiili</button>
        <span id="track-speed-average"></span>
-       <div class="track-speed-axis" role="group" aria-label="Kuvaajan vaaka-akseli">
-         <button type="button" data-speed-axis="time" aria-pressed="true">Aika</button>
-         <button type="button" data-speed-axis="distance" aria-pressed="false">Matka</button>
-       </div>
        <div class="track-speed-zoom-actions">
          <button id="track-speed-zoom-selection" type="button" disabled>Zoomaa valintaan</button>
          <button id="track-speed-zoom-reset" type="button">Koko matka</button>
@@ -237,7 +233,7 @@ $output .= '<meta http-equiv="Content-Type" content="text/html; charset=utf-8" /
   <div class="loki-sidebar-header">
     <a class="loki-brand" href="https://www.rantojenmies.com/" aria-label="Rantojenmies-blogi">
       <span class="loki-brand-mark" aria-hidden="true"></span>
-      <span><small>RANTOJENMIES</small><strong>Matkaloki</strong></span>
+      <span><small>'.strtoupper($config_siteHeader).'</small><strong>Sähköinen loki</strong></span>
     </a>
     <button class="c-menu__close" type="button" aria-label="Sulje sivupalkki"><span aria-hidden="true">×</span></button>
   </div>

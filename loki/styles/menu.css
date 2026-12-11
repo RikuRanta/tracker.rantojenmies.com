@@ -962,11 +962,33 @@ body.loki-sidebar-closed #c-menu--slide-left {
     left: 50%;
     width: 40px;
     height: 40px;
-    background-image: url('../img/sprite-buttons.png');
-    background-repeat: no-repeat;
-    background-position: var(--action-icon-position);
+    background-color: #4a4d55;
+    -webkit-mask-image: url('../img/sprite-buttons.png');
+    mask-image: url('../img/sprite-buttons.png');
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-position: var(--action-icon-position);
+    mask-position: var(--action-icon-position);
     content: "";
     transform: translateX(-50%);
+    transition: background-color 0.15s;
+}
+
+#actions-menu .icons:hover::before {
+    background-color: #ffd23f;
+}
+
+#actions-menu .icons.track-active::before,
+#actions-menu .icons.places-active::before,
+#actions-menu .icons.events-active::before,
+#actions-menu .icons.user-active::before {
+    background-color: #ffffff;
+}
+
+#actions-menu #live.live-passive {
+    cursor: default;
+    pointer-events: none;
+    opacity: 0.35;
 }
 
 #actions-menu #rantojenmies {
@@ -994,31 +1016,7 @@ body.loki-sidebar-closed #c-menu--slide-left {
 }
 
 #actions-menu #live.live-passive {
-    --action-icon-position: -200px 0;
-}
-
-#actions-menu #track:hover::before,
-#actions-menu #track.track-active::before {
-    background-position: -120px -40px;
-}
-
-#actions-menu #places:hover::before,
-#actions-menu #places.places-active::before {
-    background-position: 0 -40px;
-}
-
-#actions-menu #events:hover::before,
-#actions-menu #events.events-active::before {
-    background-position: -40px -40px;
-}
-
-#actions-menu #user:hover::before,
-#actions-menu #user.user-active::before {
-    background-position: -80px -40px;
-}
-
-#actions-menu #live:hover::before {
-    background-position: -160px -40px;
+    --action-icon-position: -160px 0;
 }
 
 #actions-menu .icons::after {
@@ -1468,6 +1466,11 @@ body[data-loki-view]:not([data-loki-view="track"]) .track-speed-panel {
     opacity: .45;
 }
 
+.track-speed-panel:not(.is-open) .track-speed-zoom-actions,
+.track-speed-panel:not(.is-open) #track-speed-selection {
+    display: none;
+}
+
 #track-speed-selection {
     flex: 1 1 140px;
     min-width: 0;
@@ -1507,6 +1510,10 @@ body[data-loki-view="track"].track-speed-panel-open #map .ol-scale-line {
 }
 
 @media (max-width: 768px) {
+    .track-speed-panel {
+        display: none !important;
+    }
+
     #o-wrapper {
         left: 0;
     }

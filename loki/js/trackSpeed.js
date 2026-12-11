@@ -11,7 +11,7 @@
 	];
 	var track = null;
 	var selectedPointIndex = -1;
-	var chartMode = 'time';
+	var chartMode = 'distance';
 	var chartFrame = 0;
 	var averageSpeed = null;
 	var rangeStartIndex = null;
@@ -535,7 +535,7 @@
 		rangeStartIndex = null;
 		rangeEndIndex = null;
 		isGroupTrack = String(document.querySelector('#path option:checked') && document.querySelector('#path option:checked').getAttribute('data-group')) === '1';
-		chartMode = isGroupTrack ? 'distance' : 'time';
+		chartMode = 'distance';
 		updateAxisRange();
 		document.querySelectorAll('[data-speed-axis]').forEach(function(button) {
 			button.setAttribute('aria-pressed', button.getAttribute('data-speed-axis') === chartMode ? 'true' : 'false');
@@ -683,7 +683,7 @@
 		decodeKmlTrackData: decodeKmlTrackData,
 		selectPoint: selectPoint,
 		redraw: scheduleChart,
-		setAxis: function(mode) { chartMode = mode === 'distance' ? 'distance' : 'time'; updateAxisRange(); chartPathCache = null; scheduleChart(); },
+		setAxis: function() { chartMode = 'distance'; updateAxisRange(); chartPathCache = null; scheduleChart(); },
 		getTrack: function() { return track; },
 		setAverage: function(value) {
 			averageSpeed = validNumber(value);

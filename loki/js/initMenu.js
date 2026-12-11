@@ -35,10 +35,13 @@
 	$('#actions-menu').click(function(event){
 		
 		event.stopPropagation();
-		var liClass = event.target.id;
-		var title = event.target.title;
-		var callback = event.target.getAttribute('data-callback');		
-		var disabled = event.target.getAttribute('data-disabled');
+		var target = $(event.target).closest('.icons')[0];
+		if (!target) return;
+		var liClass = target.id;
+		var title = target.title;
+		var callback = target.getAttribute('data-callback');		
+		var disabled = target.getAttribute('data-disabled');
+		if (liClass == 'live' && (disabled === 'true' || target.classList.contains('live-passive'))) return;
 		
 		if (liClass == 'rantojenmies') {
 			/* 
