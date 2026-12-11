@@ -1076,7 +1076,7 @@
 		setSummaryRow("#track-date", "Pvm", dateText);
 		$("#track-time").toggle(!isGroup);
 		if (!isGroup) setSummaryRow("#track-time", "Aika", strStart + "–" + strEnd);
-		setSummaryRow("#track-duration", "Kesto", data.Duration);
+		setSummaryRow("#track-duration", "Aika liikkeellä", data.Duration);
 		setSummaryRow("#track-distance", "Matka", formatSummaryWithUnit(data.Distance, "NM"));
 		setSummaryRow("#track-speed", "Keskinopeus", formatSummaryWithUnit(data.Speed_Avg, "kn"));
 		$("#track-max-speed-value").text("–");
@@ -1084,8 +1084,21 @@
 			window.TrackSpeed.setAverage(data.Speed_Avg);
 		}
 		setSummaryRow("#track-enginehours", "Moottoritunnit", formatSummaryWithUnit(data.EngineHours, "h"));
-		$("#track-enginehours .track-summary-label").append($("<small></small>").addClass("track-engine-meter").text("mittari " + formatSummaryWithUnit(data.EngineHourMeter, "h")));
+		$("#track-enginehours .track-summary-label").append($("<small></small>").addClass("track-engine-meter").text("Käyttötuntimittari: " + formatSummaryWithUnit(data.EngineHourMeter, "h")));
 		$("#track-enginehours").data("hour-meter", data.EngineHourMeter);
+		var durParts = String(data.Duration || "").split(":");
+		var totalHours = durParts.length >= 2 ? (parseFloat(durParts[0]) || 0) + (parseFloat(durParts[1]) || 0) / 60 + (parseFloat(durParts[2]) || 0) / 3600 : 0;
+		var engineHours = parseFloat(String(data.EngineHours).replace(",", "."));
+		var $share = $("#track-enginehours-share");
+		if (totalHours > 0 && isFinite(engineHours) && engineHours >= 0) {
+			var sharePct = Math.min(100, engineHours / totalHours * 100);
+			$share.find(".engine-share-fill").css("width", sharePct + "%");
+			$share.find(".engine-share-engine").text("Moottorilla " + Math.round(sharePct) + " %");
+			$share.find(".engine-share-sail").text("Purjein " + Math.round(100 - sharePct) + " %");
+			$share.prop("hidden", false);
+		} else {
+			$share.prop("hidden", true);
+		}
 		var stickyUrl = "https://www.rantojenmies.com/"+siteFolder+"/"+data.NameUrl;
 		var $stickyLink = $("<a></a>")
 			.attr("href", stickyUrl)

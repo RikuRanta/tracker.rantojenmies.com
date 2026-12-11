@@ -1150,6 +1150,58 @@ body.loki-sidebar-closed #c-menu--slide-left {
     min-width: 0;
 }
 
+#c-menu--slide-left .engine-hours-item > .engine-share {
+    grid-column: 1 / -1;
+    padding: 2px 18px 8px;
+}
+
+#c-menu--slide-left .engine-share[hidden] {
+    display: none;
+}
+
+.engine-share-title {
+    margin-bottom: 8px;
+    color: var(--log-muted);
+    font-size: 11px;
+    letter-spacing: 0.2em;
+}
+
+.engine-share-bar {
+    height: 8px;
+    overflow: hidden;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.14);
+}
+
+.engine-share-fill {
+    display: block;
+    height: 100%;
+    border-radius: 4px;
+    background: var(--log-accent);
+}
+
+.engine-share-legend {
+    display: flex;
+    gap: 24px;
+    margin-top: 10px;
+    color: var(--log-text);
+    font-size: 13px;
+}
+
+.engine-share-legend span::before {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-right: 8px;
+    border-radius: 50%;
+    background: var(--log-accent);
+    content: "";
+}
+
+.engine-share-legend .engine-share-sail::before {
+    background: #6b6e75;
+}
+
 #c-menu--slide-left .engine-hours-item > .loki-btn,
 #c-menu--slide-left .engine-hours-item > .loki-field-input {
     box-sizing: border-box;

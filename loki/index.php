@@ -247,7 +247,7 @@ $output .= '<meta http-equiv="Content-Type" content="text/html; charset=utf-8" /
 	<li class="c-menu__item track"><a id="track-distance" class="c-menu__link"></a></li>
 	<li class="c-menu__item track"><a id="track-speed" class="c-menu__link"></a></li>
 	<li class="c-menu__item track"><a id="track-max-speed" class="c-menu__link"><span class="track-summary-label">Huippunopeus</span><strong id="track-max-speed-value" class="track-summary-value">–</strong></a></li>
-	<li class="c-menu__item track engine-hours-item"><a id="track-enginehours" class="c-menu__link"></a>'.$input_track_enginehours.'</li>
+	<li class="c-menu__item track engine-hours-item"><a id="track-enginehours" class="c-menu__link"></a><div id="track-enginehours-share" class="engine-share" hidden><div class="engine-share-title"></div><div class="engine-share-bar"><span class="engine-share-fill"></span></div><div class="engine-share-legend"><span class="engine-share-engine"></span><span class="engine-share-sail"></span></div></div>'.$input_track_enginehours.'</li>
 	<li class="c-menu__item track speed-distribution-item">
 		<button class="loki-section-title speed-distribution-toggle" type="button" aria-expanded="true">NOPEUSJAKAUMA</button>
 		<div class="speed-distribution-note">Prosentit koskevat tunnettuja nopeusvälejä</div>
